@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>B2B 平台 - Invoice</title>
+    <style>
+        :root {
+            --bg-body: #f4f6fb;
+            --bg-card: #ffffff;
+            --color-primary: #4f46e5;
+            --color-success: #10b981;
+            --color-danger: #ef4444;
+            --text-primary: #111827;
+            --text-secondary: #4b5563;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --bg-hover: #f9fafb;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-body); padding: 20px; color: var(--text-primary); font-size: 12px; }
+        
+        /* 设置每个 wrapper 强制为标准的 A4 纸比例和尺寸，方便网页直接预览 1:1 的打印效果 */
+        .bill-wrapper { 
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto 30px auto;
+            padding: 10mm 10mm 20mm 10mm; /* 底部增加内边距，确保内容不贴底 */
+            box-sizing: border-box;
+            background: #ffffff;
+            box-shadow: var(--shadow-md);
+            position: relative;
+            page-break-after: always; 
+        }
+        .bill-wrapper:last-child { page-break-after: auto; margin-bottom: 0; }
+        
+        /* 移除之前多余的内边距和阴影，因为包装层 wrapper 已经接管了纸张模拟 */
+        /* 为了让绝对定位的页脚能准确定位到底部，这里必须使用 min-height 100% 而不是死板的 height 100% */
+        .bill-container { width: 100%; margin: 0; padding: 0; color: #000; min-height: 100%; position: relative; padding-bottom: 20px; }
+        
+        /* 紧凑列样式 */
+        .tight-col { white-space: nowrap; width: 60px; padding-left: 10px !important; padding-right: 10px !important; text-align: center; }
+        .center-col { text-align: center; }
+        
+        /* 新版头部样式 */
+        .company-header { text-align: center; margin-bottom: 15px; color: #000; }
+        .company-header h2 { margin: 0; font-size: 22px; font-weight: bold; }
+        .company-header .reg-no { font-size: 14px; font-weight: normal; }
+        .company-header .company-address { font-size: 13px; margin-top: 5px; line-height: 1.4; }
+        
+        .invoice-title { text-align: center; font-size: 18px; font-weight: bold; margin: 20px 0; color: #000; letter-spacing: 1px; }
+        
+        .invoice-details { display: flex; justify-content: space-between; margin-bottom: 30px; font-size: 13px; color: #000; line-height: 1.5; }
+        .invoice-details .left-col { width: 55%; text-transform: uppercase; }
+        .invoice-details .right-col { width: 40%; }
+        .meta-table { width: 100%; border-collapse: collapse; }
+        .meta-table td { padding: 2px 0; border: none; font-size: 13px; color: #000; }
+        .meta-table td:first-child { width: 100px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { text-align: left; padding: 10px; border-bottom: 2px solid #000; border-top: 1px solid #000; font-size: 12px; color: #000; font-weight: bold; }
+        /* 移除普通模式下产品行之间的底部分隔线 */
+        td { padding: 12px 10px; border-bottom: none; font-size: 12px; color: #000; }
+        
+        .img-slot { width: 40px; height: 40px; border: 1px solid var(--border-color); background: var(--bg-body); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; color: var(--text-muted); overflow: hidden;}
+        .img-slot img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .footer-flex { display: flex; justify-content: flex-end; margin-top: 20px; }
+        .note-area { width: 100%; margin-top: 20px; }
+        .calculation-area { width: 35%; }
+        .calc-table { width: 100%; border-collapse: collapse; }
+        .calc-table td { padding: 4px 0; border: none !important; font-size: 12px; vertical-align: middle; color: #000; }
+        .calc-label { text-align: left; font-weight: bold; }
+        .calc-symbol { text-align: right; width: 20px; color: #000; font-weight: bold; }
+        .calc-amount { text-align: right; width: 85px; }
+        
+        .total-line-td { border-top: 2px solid #000 !important; border-bottom: 2px solid #000 !important; padding-top: 10px !important; padding-bottom: 10px !important; font-weight: bold; font-size: 16px; color: #000 !important; }
+        .qty-line-td { color: #000; padding-top: 8px !important; font-size: 14px; font-weight: bold; }
+        
+        .print-btn-container {
+            position: fixed; top: 20px; right: 20px; z-index: 999;
+        }
+        .btn-print {
+            background: var(--color-primary); color: #fff; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: bold; box-shadow: var(--shadow-sm);
+        }
+        .btn-print:hover { opacity: 0.9; }
+
+        .mobile-mode .print-btn-container {
+            top: auto;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--bg-card);
+            padding: 30px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            justify-content: center;
+        }
+        .mobile-mode .btn-print {
+            font-size: 28px;
+            padding: 20px 40px;
+            border-radius: 12px;
+        }
+        .mobile-mode body {
+            padding-bottom: 200px;
+        }
+
+        @media print { 
+            /* 严格使用物理 A4 尺寸 */
+            @page { size: A4; margin: 0; }
+            /* 移除打印模式下的背景和外边距，直接1:1贴合纸张 */
+            body { background: #fff; padding: 0; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #000; } 
+            
+            .bill-wrapper { 
+                margin: 0 !important; 
+                padding: 10mm 10mm 20mm 10mm !important; /* 维持发票内容与纸边缘的安全距离，底部留出页码空间 */
+                box-shadow: none !important;
+                border: none !important;
+                width: 210mm !important;
+                height: 297mm !important; /* 打印时严格锁定高度，不使用 min-height */
+                page-break-after: always; 
+                box-sizing: border-box; 
+                position: relative;
+            }
+            .bill-container { 
+                box-shadow: none; 
+                border: none;
+                background: #fff;
+                width: 100%; 
+                min-height: 100%;
+                margin: 0; 
+                padding: 0; 
+                position: relative;
+                padding-bottom: 20px;
+            } 
+            .print-btn-container { display: none !important; }
+            /* 移除之前强加的内边距压缩，保持与屏幕显示一致，并确保打印模式下也没有分隔线 */
+            th { color: #000 !important; border-color: #000 !important; }
+            td { color: #000 !important; border-bottom: none !important; }
+            .calc-table td, .calc-symbol, .qty-line-td { color: #000 !important; border-color: #000 !important; }
+            .total-line-td { border-top-color: #000 !important; border-bottom-color: #000 !important; color: #000 !important; }
+        }
+    </style>
+    <script src="/customer/i18n.js"></script>
+</head>
+
+<body>
+
+<div class="print-btn-container" style="display: flex; gap: 10px; align-items: center;">
+    <button class="btn-print" style="background-color: var(--text-muted);" onclick="if(window.opener){window.close();}else{history.back();}">🔙 <span data-i18n="返回 (Back)">返回 (Back)</span></button>
+    <button class="btn-print" onclick="window.print()" id="print-btn-wrapper">🖨️ <span data-i18n="打印订单">打印订单</span> <span id="print-count"></span></button>
+    <button class="btn-print" id="lang-switch-btn" style="background-color: var(--color-success);" onclick="toggleInvoiceLanguage()">切换为英文 (EN)</button>
+</div>
+
+<!-- 必须存在 -->
+<div id="container"></div>
+
+<script>
+
+const urlParams = new URLSearchParams(window.location.search);
+const singleId = urlParams.get('id');
+const multipleIds = urlParams.get('ids');
+const mode = urlParams.get('mode');
+
+let idsToFetch = [];
+if (singleId) idsToFetch.push(singleId);
+if (multipleIds) idsToFetch = idsToFetch.concat(multipleIds.split(','));
+
+if (mode === 'batch_print') {
+    try {
+        const storedIds = JSON.parse(localStorage.getItem('print_order_ids') || sessionStorage.getItem('print_order_ids') || '[]');
+        if (Array.isArray(storedIds)) {
+            idsToFetch = idsToFetch.concat(storedIds);
+        }
+    } catch (e) {
+        console.error('Failed to parse print_order_ids from storage:', e);
+    }
+}
+
+if (idsToFetch.length === 0) {
+  document.getElementById("container").innerHTML = `
+    <div style="text-align:center; color:#999; padding:50px;" data-i18n="No order found">
+      ${window.t ? window.t('No order found') : 'No order found'}
+    </div>
+  `;
+} else {
+  const customerId = localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id') || '';
+  let url = '/api/orders';
+  if (customerId && !window.location.pathname.includes('/admin/')) {
+      url += '?customer_id=' + customerId;
+  }
+  
+  fetch(url)
+    .then(res => res.json())
+    .then(res => {
+      let allOrders = res.data || [];
+      let orders = allOrders.filter(o => idsToFetch.includes(o.id.toString()));
+      
+      if(orders.length === 0){
+        document.getElementById("container").innerHTML = `
+          <div style="text-align:center; color:#999; padding:50px;" data-i18n="No order found">
+            ${window.t ? window.t('No order found') : 'No order found'}
+          </div>
+        `;
+        return;
+      }
+      
+      renderOrders(orders);
+    })
+    .catch(err => {
+      console.error('Failed to fetch orders:', err);
+      const container = document.getElementById("container");
+      if (container) {
+          container.innerHTML = `
+            <div style="text-align:center; color:red; padding:50px;" data-i18n="Failed to load orders">
+              ${window.t ? window.t('Failed to load orders') : 'Failed to load orders'}
+            </div>
+          `;
+      }
+    });
+}
+
+function renderOrders(orders) {
+  var container = document.getElementById("container");
+  if (!container) return;
+  
+  const printCountEl = document.getElementById("print-count");
+  if (printCountEl) printCountEl.innerText = `(${orders.length})`;
+
+  // 动态修改网页标题（作为另存为 PDF 时的默认文件名）
+  if (orders.length === 1) {
+      let cleanOrderId = orders[0].id ? (orders[0].id.toString().startsWith('#') ? orders[0].id.substring(1) : orders[0].id) : "-";
+      let customerName = orders[0].customer?.name ? orders[0].customer.name.toUpperCase() : "Customer";
+      document.title = `${customerName} - Invoice_${cleanOrderId}`;
+  } else if (orders.length > 1) {
+      document.title = `Batch_Invoices_${orders.length}`;
+  }
+
+  /* 渲染 */
+  orders.forEach((order,index)=>{
+
+    // 格式化日期
+    let orderDate = order.date || (order.createdAt ? order.createdAt.substring(0, 10) : "-");
+    // 格式化订单号 (去掉前面的#如果存在)
+    let cleanOrderId = order.id ? (order.id.toString().startsWith('#') ? order.id.substring(1) : order.id) : "-";
+
+    // 格式化顾客地址：仅把最后一段（即包含 TAMAN INDUSTRI ANGKASA NURI 的这一段）切分出来换行
+    // 由于用户在 address 里填的是 "SHOP UNIT NO. 6, JALAN IAN 1, TAMAN INDUSTRI ANGKASA NURI"
+    let rawAddress = order.address || "";
+    let addressParts = rawAddress.split(',').map(part => part.trim()).filter(part => part.length > 0);
+    
+    let uniqueParts = [];
+    for (let i = 0; i < addressParts.length; i++) {
+        let currentPart = addressParts[i];
+        let currentUpper = currentPart.toUpperCase();
+        let isDuplicate = false;
+        
+        for (let j = 0; j < uniqueParts.length; j++) {
+            let prevUpper = uniqueParts[j].toUpperCase();
+            if (prevUpper === currentUpper || (currentUpper.length > 2 && prevUpper.includes(currentUpper))) {
+                isDuplicate = true;
+                break;
+            }
+        }
+        
+        if (!isDuplicate) {
+            uniqueParts.push(currentPart);
+        }
+    }
+    addressParts = uniqueParts;
+
+    let formattedAddress = "";
+    if (addressParts.length > 0) {
+        // 如果地址段落数 >= 3，前两段放一行，其余部分按行排列（这是为了适配 SHOP UNIT NO. 6, JALAN IAN 1, 换行 TAMAN INDUSTRI...）
+        if (addressParts.length >= 3) {
+            let firstLine = addressParts[0] + ", " + addressParts[1] + ",";
+            let restLines = addressParts.slice(2).join(',<br>') + ",";
+            formattedAddress = firstLine + "<br>" + restLines;
+        } else {
+            formattedAddress = addressParts.join(',<br>') + ",";
+        }
+    }
+
+    let items = order.items || [];
+    if (items.length === 0) items = [{}]; // 兼容空订单
+
+    // 因为最后一页有很长的汇总（Product Total）、备注（Remarks）以及收款账号等条款（Notes）
+    // 为了防止这些底部内容导致单页总高度超过物理 A4 纸的高度（被浏览器强行切成两半）
+    // 并且保持页脚有足够的空间不和产品内容重叠，将一页最大行数设为 15 条
+    const ITEMS_PER_PAGE = 15;
+    const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
+
+    let subtotal = 0;
+    let totalQty = 0;
+
+    items.forEach(item => {
+      subtotal += Number(item.price || 0) * Number(item.qty || 0);
+      totalQty += Number(item.qty || 0);
+    });
+
+    let shipping = Number(order.shipping || 0);
+    let dropshipFee = Number(order.dropship_fee || 0);
+    let markupPercent = Math.max(0, Number(order.markup_percent || order.markupPercent || 0));
+    let markupAmount = subtotal * markupPercent / 100;
+    let finalAmount = subtotal + markupAmount + shipping + dropshipFee;
+
+    for (let page = 1; page <= totalPages; page++) {
+        let isLastPage = (page === totalPages);
+        let startIndex = (page - 1) * ITEMS_PER_PAGE;
+        let pageItems = items.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+        let pageIndexId = `${index}-p${page}`;
+
+        let html = `
+        <div class="bill-wrapper">
+            <div class="bill-container">
+                <div class="company-header">
+                    <h2>DOODOO LIVE SDN BHD</h2>
+                    <div class="company-address">
+                        SHOP UNIT NO. 6, JALAN IAN 1,<br>
+                        TAMAN INDUSTRI ANGKASA NURI,<br>
+                        76100 DURIAN TUNGGAL MELAKA MALAYSIA<br>
+                        Tel: 011 2576 6760
+                    </div>
+                </div>
+                
+                <hr style="border: none; border-top: 1px solid #000; margin: 15px 0;">
+                
+                <div class="invoice-title">INVOICE</div>
+
+                <div class="invoice-details">
+                    <div class="left-col" style="line-height: 1.8;">
+                        <strong style="font-size: 15px;">${order.customer?.name ? order.customer.name.toUpperCase() : "-"}</strong><br>
+                        ${formattedAddress ? formattedAddress.toUpperCase() + '<br>' : ''}
+                        <div>${order.customer?.phone || "-"}</div>
+                    </div>
+                    <div class="right-col">
+                        <table class="meta-table">
+                            <tr>
+                                <td>Invoice No.</td>
+                                <td><strong>: ${cleanOrderId}</strong></td>
+                            </tr>
+                            <tr>
+                                <td>Date</td>
+                                <td>: ${orderDate}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <table>
+                <thead>
+                    <tr>
+                    <th width="50" class="center-col" data-i18n="Item">Item</th>
+                    <th width="120" class="center-col" data-i18n="商品照片" style="display:none;">${window.t ? window.t('商品照片') : '商品照片'}</th>
+                    <th data-i18n="Description">Description</th>
+                    <th class="tight-col" data-i18n="Qty">Qty</th>
+                    <th class="tight-col" data-i18n="U/ Price">U/ Price</th>
+                    <th class="tight-col" data-i18n="Subtotal">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody id="items-${pageIndexId}"></tbody>
+                </table>
+                <!-- 在表格下方增加一条黑色的闭合下划线，作为整个商品列表的收尾 -->
+                <div style="border-top: 2px solid #000; margin-top: 5px;"></div>
+        `;
+
+        if (isLastPage) {
+            html += `
+                <div class="footer-flex">
+                <div class="calculation-area">
+                    <table class="calc-table" id="summary-${pageIndexId}"></table>
+                </div>
+                </div>
+
+                <div class="note-area">
+                <label style="font-size: 12px; font-weight: bold; color: #000;" data-i18n="Remarks:">Remarks:</label>
+                <div style="margin-top: 5px; color: #000; font-size: 14px; font-weight: bold; line-height: 1.5;">
+                    ${(order.is_dropship && order.dropship_order_id) 
+                        ? `<div style="white-space: pre-wrap;">Dropship Order ID: ${order.dropship_order_id}</div>` 
+                        : (order.notes 
+                            ? `<div style="white-space: pre-wrap;">${order.notes}</div>` 
+                            : `<span style="color: #999; font-size: 12px; font-weight: normal;" data-i18n="No Remarks">${window.t ? window.t('No Remarks') : 'No Remarks'}</span>`)}
+                </div>
+            </div>
+
+                <div style="margin-top: 30px; border-top: 1px solid #000; padding-top: 10px; font-size: 11px; color: #000; line-height: 1.4; text-align: left;">
+                    <div>Notes :</div>
+                    <div>1. All cheques should be crossed and made payable to</div>
+                    <div><strong>DOODOO LIVE SDN BHD</strong></div>
+                    <div><strong>Public Bank A/C No: 3229626330</strong></div>
+                    <div>2. Goods sold are neither returnable nor refundable. Otherwise a</div>
+                    <div>cancellation fee of 20% on purchase price will be imposed.</div>
+                    <div>Issued By :</div>
+                    <div><strong>DOODOO LIVE SDN BHD</strong></div>
+                    <div style="text-align: center; margin-top: 15px; font-size: 12px;">THIS IS COMPUTER GENERATED INVOICE NO SIGNATURE IS REQUIRED.</div>
+                </div>
+            `;
+        }
+
+        html += `
+                <div style="position: absolute; bottom: 0; right: 0; font-size: 13px; color: #000; font-weight: bold;">
+                    Page ${page} of ${totalPages}
+                </div>
+            </div>
+        </div>
+        `;
+
+        container.insertAdjacentHTML("beforeend", html);
+
+        pageItems.forEach((item, idx) => {
+            let actualIndex = startIndex + idx;
+            let price = Number(item.price || 0);
+            let qty = Number(item.qty || 0);
+            let total = price * qty;
+
+            let imgHtml = item.img ? `<img src="${item.img}">` : `<span data-i18n="PIC">${window.t ? window.t('PIC') : 'PIC'}</span>`;
+
+            document.getElementById(`items-${pageIndexId}`).innerHTML += `
+                <tr>
+                <td class="center-col">${actualIndex + 1}</td>
+                <td class="center-col" style="display:none;">
+                    <div class="img-slot" style="margin: 0 auto;">${imgHtml}</div>
+                </td>
+                <td>${item.name || "-"}</td>
+                <td class="tight-col">${qty}</td>
+                <td class="tight-col">${price.toFixed(2)}</td>
+                <td class="tight-col">${total.toFixed(2)}</td>
+                </tr>
+            `;
+        });
+
+        if (isLastPage) {
+            document.getElementById(`summary-${pageIndexId}`).innerHTML = `
+            <tr>
+                <td class="calc-label" data-i18n="Product Total">Product Total</td>
+                <td class="calc-symbol">RM</td>
+                <td class="calc-amount">${subtotal.toFixed(2)}</td>
+            </tr>
+            <tr>
+                <td class="calc-label">Markup Amount (${markupPercent.toFixed(2)}%)</td>
+                <td class="calc-symbol">RM</td>
+                <td class="calc-amount">${markupAmount.toFixed(2)}</td>
+            </tr>
+            <tr>
+                <td class="calc-label" data-i18n="Shipping Fee">Shipping Fee</td>
+                <td class="calc-symbol">RM</td>
+                <td class="calc-amount">${shipping.toFixed(2)}</td>
+            </tr>
+            <tr>
+                <td class="calc-label" data-i18n="Dropship Fee">Dropship Fee</td>
+                <td class="calc-symbol">RM</td>
+                <td class="calc-amount">${dropshipFee.toFixed(2)}</td>
+            </tr>
+            <tr>
+                <td class="calc-label total-line-td" data-i18n="Grand Total" style="font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000;">Grand Total</td>
+                <td class="calc-symbol total-line-td" style="font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000;">RM</td>
+                <td class="calc-amount total-line-td" style="font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000;">${finalAmount.toFixed(2)}</td>
+            </tr>
+            `;
+        }
+    }
+
+  });
+  
+  if (window.updateLanguageDOM) window.updateLanguageDOM();
+}
+</script>
+
+<script>
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
+        document.body.classList.add('mobile-mode');
+    }
+
+    function toggleInvoiceLanguage() {
+        if (window.currentLang === 'zh') {
+            window.switchLanguage('en');
+            document.getElementById('lang-switch-btn').innerText = '切换为中文 (ZH)';
+        } else {
+            window.switchLanguage('zh');
+            document.getElementById('lang-switch-btn').innerText = '切换为英文 (EN)';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const btn = document.getElementById('lang-switch-btn');
+        if (btn) {
+            if (window.currentLang === 'en') {
+                btn.innerText = '切换为中文 (ZH)';
+            } else {
+                btn.innerText = '切换为英文 (EN)';
+            }
+        }
+    });
+</script>
+
+</body>
+</html>

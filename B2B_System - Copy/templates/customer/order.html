@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<script src="https://unpkg.com/lucide@latest"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B2B 平台 - 订单</title>
+
+<style>
+/* 继承了 layout.html 中的 body, .sidebar, .layout-main 等样式 */
+
+.topbar{
+  display:flex;
+  gap:10px;
+  margin-bottom:15px;
+}
+
+.header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:20px;
+}
+
+.header h1{
+  color:#3b82f6;
+  padding-left:10px;
+}
+
+/* Filters */
+.filters{
+  display:flex;
+  gap:10px;
+}
+
+.search, .date{
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+/* Button */
+.btn{
+  background:#3b82f6;
+  color:white;
+  border:none;
+  padding:8px 14px;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+/* Card */
+.card{
+  background:white;
+  border-radius:12px;
+  box-shadow:0 6px 20px rgba(0,0,0,0.05);
+  overflow:hidden;
+  min-height:400px;
+}
+
+/* Table */
+table{
+  width:100%;
+  border-collapse:collapse;
+}
+
+th{
+  padding:14px;
+  font-size:13px;
+  background:#f9fafb;
+  color:#666;
+  text-align:center;
+}
+
+td{
+  padding:16px 14px;
+  border-top:1px solid #eee;
+  font-size:14px;
+  text-align:center;
+}
+
+.order-id{
+  text-align:left;
+  font-weight:600;
+}
+
+tr:hover{
+  background:#f9fbff;
+}
+
+.status{
+  padding:5px 10px;
+  border-radius:20px;
+  font-size:12px;
+}
+
+.shipped{
+  background:#eef2ff;
+  color:#4338ca;
+}
+
+.pending{
+  background:#f3f4f6;
+  color:#374151;
+}
+
+.verifying{
+  background:#fefce8;
+  color:#a16207;
+}
+
+.paid{
+  background:#ecfdf5;
+  color:#047857;
+}
+
+.processing{
+  background:#eff6ff;
+  color:#1d4ed8;
+}
+
+.completed{
+  background:#f0fdf4;
+  color:#15803d;
+}
+
+.cancelled{
+  background:#fef2f2;
+  color:#b91c1c;
+}
+
+.view-btn{
+  background:none;
+  border:none;
+  color:#3b82f6;
+  cursor:pointer;
+}
+
+.table-wrap{
+  overflow:auto;
+}
+
+/* 移动端响应式 */
+@media (max-width: 768px) {
+  .filters {
+    flex-wrap: wrap;
+    justify-content: stretch !important;
+  }
+  .search, .date, .btn {
+    flex: 1;
+    width: 100%;
+    min-width: 120px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+</style>
+<script src="/customer/i18n.js"></script>
+</head>
+
+<body>
+
+<!-- 公共布局容器 -->
+<div id="layout-container"></div>
+
+<div class="layout-main" style="display:none;" id="page-content">
+
+  <div class="layout-content-wrapper">
+
+    <!-- 工具栏 -->
+    <div class="filters" style="margin-bottom: 20px; justify-content: flex-end;">
+      <input type="text" class="search" placeholder="搜索订单号..." data-i18n-placeholder="搜索订单号..." onkeyup="filterAll()" id="search">
+      <input type="date" class="date" onchange="filterAll()" id="dateFilter">
+      <button class="btn" onclick="downloadSelected()" data-i18n="下载">下载</button>
+    </div>
+
+    <div class="card">
+    <div class="table-wrap">
+    <table>
+
+<thead>
+<tr>
+  <th><input type="checkbox" onclick="selectAll(this)"></th>
+  <th style="text-align:left;" data-i18n="订单号">订单号</th>
+  <th data-i18n="日期">日期</th>
+  <th data-i18n="总计">总计</th>
+  <th data-i18n="状态">状态</th>
+  <th data-i18n="物流">物流</th>
+  <th data-i18n="单据">单据</th>
+  <th data-i18n="操作">操作</th>
+</tr>
+</thead>
+
+<tbody id="tbody"></tbody>
+
+</table>
+</div>
+<!-- Pagination -->
+<div id="paginationBar" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; border-top:1px solid #eee;">
+  <div id="paginationInfo" style="font-size:13px; color:#6b7280;">-</div>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <button class="btn" id="prevPageBtn" style="background:#e5e7eb; color:#374151;">上一页</button>
+    <div id="pageBadge" style="font-size:13px; color:#374151; font-weight:600;">1 / 1</div>
+    <button class="btn" id="nextPageBtn">下一页</button>
+  </div>
+</div>
+</div>
+
+  </div> <!-- end of layout-content-wrapper -->
+</div>
+
+<script>
+// 动态加载 layout.html
+fetch('/customer/layout.html')
+  .then(response => {
+    if (!response.ok) throw new Error('Network response was not ok');
+    return response.text();
+  })
+  .then(data => {
+    document.getElementById('layout-container').innerHTML = data;
+    // 提取并执行 layout.html 中的 script
+    const scripts = document.getElementById('layout-container').getElementsByTagName('script');
+    for (let script of scripts) {
+      const newScript = document.createElement('script');
+      newScript.text = script.text;
+      document.body.appendChild(newScript);
+    }
+    
+    // --- 注入全局顶部组件 ---
+    const pageContent = document.getElementById('page-content');
+    const headerTemplate = document.getElementById('layout-header-template');
+    if (headerTemplate) {
+      const headerClone = headerTemplate.content.cloneNode(true);
+      pageContent.insertBefore(headerClone, pageContent.firstChild);
+      
+      document.getElementById('global-header-title').innerText = "/ " + window.t("订单");
+    }
+    // ----------------------
+
+    if (window.updateLanguageDOM) window.updateLanguageDOM();
+
+    // 显示页面内容
+    pageContent.style.display = 'flex';
+  })
+  .catch(error => {
+    console.error('Error loading layout:', error);
+    document.getElementById('page-content').style.display = 'flex';
+  });
+
+var orders = [];
+var orderTrackingsMap = {};
+var currentPage = 1;
+var totalPages = 1;
+var totalCount = 0;
+var pageLimit = 10;
+
+function requireCustomerLogin() {
+  const isLoggedIn = (localStorage.getItem('customer_isLoggedIn') === 'true' || sessionStorage.getItem('customer_isLoggedIn') === 'true');
+  const customerId = localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id');
+  if (!isLoggedIn || !customerId) {
+    alert(window.t ? window.t("请先登录") : "请先登录");
+    window.location.href = "/customer/login.html";
+    return false;
+  }
+  return true;
+}
+
+function updatePaginationUI() {
+  const infoEl = document.getElementById('paginationInfo');
+  const badgeEl = document.getElementById('pageBadge');
+  const prevBtn = document.getElementById('prevPageBtn');
+  const nextBtn = document.getElementById('nextPageBtn');
+
+  if (badgeEl) badgeEl.innerText = `${currentPage} / ${totalPages || 1}`;
+  if (prevBtn) prevBtn.disabled = currentPage <= 1;
+  if (nextBtn) nextBtn.disabled = currentPage >= (totalPages || 1);
+
+  if (infoEl) {
+    if (!totalCount) {
+      infoEl.innerText = window.t ? window.t("暂无订单") : "暂无订单";
+    } else {
+      const from = (currentPage - 1) * pageLimit + 1;
+      const to = Math.min(currentPage * pageLimit, totalCount);
+      infoEl.innerText = `显示 ${from}-${to} / 共 ${totalCount} 条`;
+    }
+  }
+}
+
+function fetchOrders(page = 1) {
+  if (!requireCustomerLogin()) return;
+  const customerId = localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id') || '';
+  const keyword = (document.getElementById('search')?.value || '').trim();
+  const date = (document.getElementById('dateFilter')?.value || '').trim();
+
+  currentPage = page;
+  let url = `/api/orders?customer_id=${encodeURIComponent(customerId)}&page=${encodeURIComponent(String(page))}&limit=${encodeURIComponent(String(pageLimit))}`;
+  if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+  if (date) url += `&date=${encodeURIComponent(date)}`;
+
+  fetch(url)
+    .then(res => res.json())
+    .then(res => {
+      orders = res.data || [];
+      const pag = res.pagination || {};
+      totalCount = Number(pag.total || 0);
+      totalPages = Number(pag.total_pages || 1) || 1;
+      updatePaginationUI();
+      orders = orders.filter(o => 
+        o && 
+        o.id && 
+        o.date && 
+        !isNaN(Number(o.total))
+      );
+      return fetchTrackingsForOrders(orders).then(() => render());
+    })
+    .catch(err => {
+      console.error('获取订单失败:', err);
+    });
+}
+
+function fetchTrackingsForOrders(orderList) {
+  const shippedIds = (orderList || [])
+    .filter(o => (o.status || '').toLowerCase() === 'shipped')
+    .map(o => o.id)
+    .filter(Boolean);
+
+  if (shippedIds.length === 0) {
+    orderTrackingsMap = {};
+    return Promise.resolve();
+  }
+
+  return fetch('/api/orders/trackings/bulk', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order_ids: shippedIds })
+  })
+  .then(res => res.json().then(data => ({ ok: res.ok, data })))
+  .then(({ ok, data }) => {
+    if (!ok) throw new Error((data && data.message) || '获取物流记录失败');
+    orderTrackingsMap = data.data || {};
+  })
+  .catch(err => {
+    console.error('获取物流记录失败:', err);
+    orderTrackingsMap = {};
+  });
+}
+
+function buildTrackLink(courier, trackingNum) {
+  if (!trackingNum) return '#';
+  let trackLink = `https://www.tracking.my/track/${trackingNum}`;
+  const courierMapping = {
+      'J&T Express': 'jnt',
+      'PosLaju': 'poslaju',
+      'NinjaVan': 'ninjavan',
+      'Shopee Xpress': 'shopee',
+      'GDEX': 'gdex',
+      'DHL': 'dhl',
+      'City-Link': 'citylink'
+  };
+  if (courier && courierMapping[courier]) {
+      trackLink = `https://www.tracking.my/${courierMapping[courier]}/${trackingNum}`;
+  }
+  return trackLink;
+}
+
+function formatDate(dateStr){
+  if(!dateStr) return "-";
+  var d = new Date(dateStr);
+  if(isNaN(d)) return "-";
+
+  var y = d.getFullYear();
+  var m = String(d.getMonth()+1).padStart(2,'0');
+  var day = String(d.getDate()).padStart(2,'0');
+  return y + "-" + m + "-" + day;
+}
+
+function render(){
+  var tbody = document.getElementById("tbody");
+  if (!tbody) return;
+  tbody.innerHTML = "";
+
+  if(orders.length === 0){
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8">
+          <div style="
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            justify-content:center;
+            padding:60px 20px;
+            color:#9ca3af;
+          ">
+            <i data-lucide="clipboard-x" style="width:50px;height:50px;margin-bottom:15px;"></i>
+            
+            <div style="font-size:16px; font-weight:500; color:#6b7280;" data-i18n="暂无订单">
+              ${window.t('暂无订单')}
+            </div>
+
+            <div style="font-size:13px; margin-top:5px;" data-i18n="您还没有下过任何订单。">
+              ${window.t('您还没有下过任何订单。')}
+            </div>
+
+            <a href="product.html" style="
+              margin-top:15px;
+              background:#3b82f6;
+              color:white;
+              padding:8px 16px;
+              border-radius:8px;
+              text-decoration:none;
+              font-size:14px;
+            " data-i18n="浏览产品">
+              ${window.t('浏览产品')}
+            </a>
+          </div>
+        </td>
+      </tr>
+    `;
+    
+    lucide.createIcons();
+    updatePaginationUI();
+    return;
+  }
+
+  let html = "";
+  orders.forEach((o, i)=>{
+    
+    let s = (o.status || 'pending').toLowerCase();
+    let statusText = s;
+    let statusClass = s;
+    
+    if (s === 'pending') { statusText = window.t('新订单'); statusClass = 'pending'; }
+    else if (s === 'verifying') { statusText = window.t('待核实'); statusClass = 'verifying'; }
+    else if (s === 'paid') { statusText = window.t('已付款'); statusClass = 'paid'; }
+    else if (s === 'processing') { statusText = window.t('备货中'); statusClass = 'processing'; }
+    else if (s === 'shipped') { statusText = window.t('已出货'); statusClass = 'shipped'; }
+    else if (s === 'completed') { statusText = window.t('已完成'); statusClass = 'completed'; }
+    else if (s === 'cancelled') { statusText = window.t('已取消'); statusClass = 'cancelled'; }
+
+    let logisticsHtml = "-";
+    let trackingNum = o.tracking_number || o.ref;
+    
+    if ((o.delivery_method || '').toLowerCase() === 'pickup') {
+      logisticsHtml = `<span style="font-size: 11px; font-weight: 600; color: #0f766e; background: #ccfbf1; padding: 2px 6px; border-radius: 4px; border: 1px solid #99f6e4;">${window.t ? window.t('自取') : '自取'}</span>`;
+    } else if (s === 'shipped') {
+      const rows = orderTrackingsMap[o.id] || [];
+      if (rows.length > 0) {
+        const lines = rows.map(r => {
+          const num = r.tracking_number || '';
+          const courier = r.courier || '';
+          const link = buildTrackLink(courier, num);
+          return `
+            <div style="display:flex; flex-direction:column; gap:2px; align-items:center;">
+              ${courier ? `<span style="font-size: 12px; color: #6b7280;">${courier}</span>` : ''}
+              <a href="${link}" target="_blank" style="color: #3b82f6; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px;">
+                ${num}
+                <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
+              </a>
+            </div>
+          `;
+        }).join('<div style="height:6px;"></div>');
+        logisticsHtml = `<div style="display:flex; flex-direction:column; gap:6px; align-items:center;">${lines}</div>`;
+      } else if (trackingNum) {
+        const trackLink = buildTrackLink(o.courier, trackingNum);
+        logisticsHtml = `
+          <div style="display: flex; flex-direction: column; gap: 4px; align-items: center;">
+            ${o.courier ? `<span style="font-size: 12px; color: #6b7280;">${o.courier}</span>` : ''}
+            <a href="${trackLink}" target="_blank" style="color: #3b82f6; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px;">
+              ${trackingNum}
+              <i data-lucide="external-link" style="width: 14px; height: 14px;"></i>
+            </a>
+          </div>
+        `;
+      }
+    } else if (o.is_dropship && o.airway_bill_url) {
+      logisticsHtml = `
+        <div style="display: flex; flex-direction: column; gap: 4px; align-items: center;">
+          <span style="font-size: 11px; font-weight: 600; color: #7e22ce; background: #f3e8ff; padding: 2px 6px; border-radius: 4px; border: 1px solid #e9d5ff;">Dropship</span>
+          <a href="${o.airway_bill_url}" target="_blank" style="color: #3b82f6; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-size: 13px;" title="下载面单">
+            <i data-lucide="download" style="width: 14px; height: 14px;"></i> AWB
+          </a>
+        </div>
+      `;
+    } else if (o.is_dropship) {
+      logisticsHtml = `<span style="font-size: 11px; font-weight: 600; color: #7e22ce; background: #f3e8ff; padding: 2px 6px; border-radius: 4px; border: 1px solid #e9d5ff;">Dropship</span>`;
+    }
+
+    let receiptHtml = "-";
+    if (o.receipt_url) {
+      receiptHtml = `<a href="${o.receipt_url}" target="_blank" style="color: #3b82f6; display: inline-flex; align-items: center; justify-content: center;" title="查看单据"><i data-lucide="file-text" style="width: 18px; height: 18px;"></i></a>`;
+    }
+
+    html += `
+      <tr>
+        <td><input type="checkbox" class="chk" value="${i}"></td>
+        <td class="order-id">${o.id}</td>
+        <td>${o.date}</td>
+        <td>RM ${Number(o.total || 0).toFixed(2)}</td>
+        <td>
+          <span class="status ${statusClass}">
+            ${statusText}
+          </span>
+        </td>
+        <td>${logisticsHtml}</td>
+        <td>${receiptHtml}</td>
+        <td>
+          <button class="view-btn" onclick="viewOrder(${i})">
+            ${window.t('查看')}
+          </button>
+        </td>
+      </tr>
+    `;
+  });
+  
+  tbody.innerHTML = html;
+  
+  if (window.lucide) {
+    lucide.createIcons();
+  }
+  updatePaginationUI();
+}
+
+// View
+function viewOrder(index){
+  window.location.href = "invoice.html?id=" + orders[index].id;
+}
+
+// Select all
+function selectAll(el){
+  var checks = document.querySelectorAll(".chk");
+  checks.forEach(c => c.checked = el.checked);
+}
+
+// Download
+function downloadSelected(){
+  var checks = document.querySelectorAll(".chk:checked");
+
+  if(checks.length === 0){
+    alert(window.t("请选择订单"));
+    return;
+  }
+
+  let selectedIds = [];
+
+  checks.forEach(c=>{
+    selectedIds.push(orders[c.value].id);
+  });
+
+  window.open("invoice.html?ids=" + selectedIds.join(','), "_blank");
+}
+
+// Filter
+function filterAll(){
+  // 全量筛选：改为请求后端过滤 + 分页（回到第 1 页）
+  fetchOrders(1);
+}
+
+
+
+window.onload = function(){
+  if (!requireCustomerLogin()) return;
+  // pagination controls
+  const prevBtn = document.getElementById('prevPageBtn');
+  const nextBtn = document.getElementById('nextPageBtn');
+  if (prevBtn) prevBtn.addEventListener('click', () => { if (currentPage > 1) fetchOrders(currentPage - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', () => { if (currentPage < totalPages) fetchOrders(currentPage + 1); });
+
+  fetchOrders(1);
+  lucide.createIcons();
+}
+</script>
+
+</body>
+</html>

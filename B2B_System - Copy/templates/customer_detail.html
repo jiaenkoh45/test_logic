@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 顾客详情</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- 使用自定义组件加载侧边栏 -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            
+            <!-- 使用自定义组件加载顶部导航栏 -->
+            <b2b-header title="顾客详情"></b2b-header>
+
+            <!-- 提取的 <main> 元素内容 -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800 flex items-center">
+                            <button onclick="history.back()" class="mr-3 text-gray-400 hover:text-blue-600 transition-colors">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            </button>
+                            顾客资料与地址簿
+                        </h2>
+                        <p class="text-sm text-gray-500 mt-1 ml-9">查看顾客详细资料及管理地址簿。</p>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <button id="openStatementBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-all duration-200 shadow-md shadow-blue-600/20 flex items-center text-sm">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2a4 4 0 014-4h4M9 17H7a2 2 0 01-2-2V5a2 2 0 012-2h10a2 2 0 012 2v6m-6 6l2 2m0 0l2-2m-2 2V9"></path></svg>
+                            对账单
+                        </button>
+                        <button onclick="history.back()" class="px-4 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-lg font-medium transition-all duration-200 shadow-sm flex items-center text-sm">
+                            返回顾客列表
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 顾客基本信息 -->
+                <div class="bg-white rounded-xl p-6 mb-6 border border-gray-100 shadow-sm">
+                    <h4 class="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 flex items-center">
+                        <span class="w-1.5 h-4 bg-blue-600 rounded-full mr-2"></span>基本信息
+                    </h4>
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                        <div>
+                            <div class="text-xs text-gray-500 mb-1">公司名称</div>
+                            <div id="profileCompany" class="font-medium text-gray-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-500 mb-1">联系人</div>
+                            <div id="profileContact" class="font-medium text-gray-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-500 mb-1">联系电话</div>
+                            <div id="profilePhone" class="font-medium text-gray-800">-</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-500 mb-1">订单总数</div>
+                            <div id="profileOrderCount" class="font-bold text-gray-800 text-lg">0</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-500 mb-1">累计消费</div>
+                            <div id="profileTotalSpent" class="font-bold text-blue-600 text-lg">RM 0.00</div>
+                        </div>
+                        <div class="col-span-full">
+                            <div class="text-xs text-gray-500 mb-1">店铺网址</div>
+                            <div id="profileShopUrl" class="font-medium text-gray-800 break-all">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 地址簿 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center">
+                            <span class="w-1.5 h-4 bg-green-500 rounded-full mr-2"></span>地址簿
+                        </h4>
+                        <button id="addAddressBtn" class="flex items-center px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg text-sm font-medium transition-colors border border-blue-100">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                            新增地址
+                        </button>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider w-16">默认</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">收件人</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">电话</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider w-1/3">详细地址</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="addressTableBody" class="divide-y divide-gray-100 text-sm">
+                                <!-- 地址数据将通过 JS 动态加载 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 订单记录 -->
+                <div class="mt-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center">
+                            <span class="w-1.5 h-4 bg-purple-500 rounded-full mr-2"></span>订单记录
+                        </h4>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">订单号</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">下单日期</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">收件人</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">联系电话</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">订单金额</th>
+                                    <th class="px-4 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">状态</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ordersTableBody" class="divide-y divide-gray-100 text-sm">
+                                <!-- 订单数据将通过 JS 动态加载 -->
+                            </tbody>
+                        </table>
+                        <!-- 分页条（JS 渲染） -->
+                        <div id="ordersPaginationBar" class="hidden items-center justify-between px-4 py-3 border-t border-gray-100 bg-white"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 新增/编辑地址表单模态框 -->
+    <div id="addressFormModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-md rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300 bg-white shadow-2xl">
+            <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                <h3 id="addressFormTitle" class="text-lg font-bold text-gray-800">新增地址</h3>
+                <button id="closeAddressFormModalBtn" class="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-lg hover:bg-gray-100">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="addressForm" class="p-6 space-y-4">
+                <input type="hidden" name="id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">收件人 <span class="text-red-500">*</span></label>
+                        <input type="text" name="name" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入收件人">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">联系电话 <span class="text-red-500">*</span></label>
+                        <input type="text" name="phone" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入电话">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">省市区/地区</label>
+                        <input type="text" name="region" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="如：广东省 深圳市">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">城市</label>
+                        <input type="text" name="city" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="如：深圳市">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">详细地址 <span class="text-red-500">*</span></label>
+                    <input type="text" name="address" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入详细街道门牌号">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">邮政编码</label>
+                    <input type="text" name="postcode" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="选填">
+                </div>
+                <div class="pt-2">
+                    <label class="flex items-center cursor-pointer">
+                        <input type="checkbox" name="is_default" class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500">
+                        <span class="ml-2 text-sm text-gray-700">设为默认收货地址</span>
+                    </label>
+                </div>
+                <div class="pt-4 flex justify-end space-x-3">
+                    <button type="button" id="cancelAddressBtn" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors text-sm">
+                        取消
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all duration-200 shadow-md shadow-blue-600/20 text-sm">
+                        保存地址
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        let currentCustomerId = null;
+        let addressesData = [];
+        let ordersData = [];
+        let ordersPagination = { page: 1, limit: 10, total: 0, total_pages: 0 };
+
+            const isCustomerDetailPage = () => {
+            const path = window.location.pathname;
+            return path === '/customer_detail.html' || path === '/customer_detail';
+        };
+
+        const setModalOpen = (modalEl, open) => {
+            if (!modalEl) return;
+            modalEl.style.removeProperty('display');
+            if (open) {
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+            } else {
+                modalEl.classList.add('hidden');
+                modalEl.classList.remove('flex');
+            }
+            const contentEl = modalEl.querySelector('.glass-modal');
+            if (contentEl) {
+                contentEl.style.removeProperty('display');
+                contentEl.classList.remove('hidden');
+            }
+        };
+
+        const closeOverlays = () => {
+            setModalOpen(document.getElementById('addressFormModal'), false);
+            if (window.CustomConfirm?.forceClose) {
+                window.CustomConfirm.forceClose();
+            }
+        };
+
+        const getCustomerIdFromUrl = () => {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('id');
+        };
+
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const formatDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        const getDefaultStatementDates = () => {
+            const today = new Date();
+            const from = new Date(today.getFullYear(), today.getMonth(), 1);
+            return {
+                from: formatDate(from),
+                to: formatDate(today),
+                as_of: formatDate(today),
+            };
+        };
+
+        const loadCustomerDetail = async (id) => {
+            try {
+                const res = await fetch(`/api/customers/${id}`);
+                if (!res.ok) throw new Error('加载顾客资料失败');
+                const data = await res.json();
+                const customer = data.customer;
+                
+                const profileCompany = document.getElementById('profileCompany');
+                if (profileCompany) profileCompany.textContent = customer.company_name || '-';
+                
+                const profileContact = document.getElementById('profileContact');
+                if (profileContact) profileContact.textContent = customer.contact_name || '-';
+                
+                const profilePhone = document.getElementById('profilePhone');
+                if (profilePhone) profilePhone.textContent = customer.phone || '-';
+                
+                const profileShopUrl = document.getElementById('profileShopUrl');
+                if (profileShopUrl) {
+                    if (customer.shop_url && customer.shop_url.trim() !== '') {
+                        const urls = customer.shop_url.split(',').map(u => u.trim()).filter(u => u !== '');
+                        if (urls.length > 0) {
+                            let html = '';
+                            urls.forEach(u => {
+                                let url = u;
+                                if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                                    url = 'https://' + url;
+                                }
+                                html += `<div><a href="${url}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 hover:underline transition-colors">${u}</a></div>`;
+                            });
+                            profileShopUrl.innerHTML = html;
+                        } else {
+                            profileShopUrl.textContent = '-';
+                        }
+                    } else {
+                        profileShopUrl.textContent = '-';
+                    }
+                }
+            } catch (err) {
+                if (window.Toast) window.Toast.error(err.message);
+            }
+        };
+
+        const loadAddresses = async (customerId) => {
+            try {
+                const res = await fetch(`/api/customers/${customerId}/addresses`);
+                if (!res.ok) throw new Error('加载地址失败');
+                addressesData = await res.json();
+                renderAddresses(addressesData);
+            } catch (err) {
+                if (window.Toast) window.Toast.error(err.message);
+            }
+        };
+
+        const renderAddresses = (data) => {
+            const tbody = document.getElementById('addressTableBody');
+            if (!tbody) return;
+            if (!data.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-gray-500 text-sm">暂无地址记录</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            data.forEach(addr => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50/50 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-4 py-3">
+                        ${addr.is_default ? '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">默认</span>' : ''}
+                    </td>
+                    <td class="px-4 py-3 text-gray-800 font-medium">${addr.name}</td>
+                    <td class="px-4 py-3 text-gray-500">${addr.phone}</td>
+                    <td class="px-4 py-3 text-gray-800 whitespace-normal break-words">
+                        ${addr.address}
+                    </td>
+                    <td class="px-4 py-3 text-right font-medium space-x-2">
+                        ${!addr.is_default ? `<button onclick="window.setDefaultAddress(${addr.id})" class="text-gray-500 hover:text-green-600 transition-colors">设为默认</button><span class="text-gray-300">|</span>` : ''}
+                        <button onclick="window.editAddress(${addr.id})" class="text-blue-600 hover:text-blue-900 transition-colors">编辑</button>
+                        <span class="text-gray-300">|</span>
+                        <button onclick="window.deleteAddress(${addr.id})" class="text-red-600 hover:text-red-900 transition-colors">删除</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        };
+
+        const loadOrders = async (id) => {
+            try {
+                const { page, limit } = ordersPagination;
+                const res = await fetch(`/api/orders?customer_id=${id}&page=${page}&limit=${limit}`);
+                if (!res.ok) throw new Error('加载订单记录失败');
+                const result = await res.json();
+                ordersData = result.data || [];
+                ordersPagination = { ...ordersPagination, ...(result.pagination || {}) };
+                updateOrderSummary(result);
+                renderOrders(ordersData);
+                renderOrdersPagination();
+            } catch (err) {
+                if (window.Toast) window.Toast.error(err.message);
+            }
+        };
+
+        const updateOrderSummary = (result) => {
+            const profileTotalSpent = document.getElementById('profileTotalSpent');
+            const profileOrderCount = document.getElementById('profileOrderCount');
+
+            const totalCount = result?.summary?.total_count;
+            const totalSpent = result?.summary?.total_spent;
+
+            if (profileOrderCount && typeof totalCount === 'number') {
+                profileOrderCount.textContent = totalCount;
+            }
+            if (profileTotalSpent && totalSpent != null) {
+                profileTotalSpent.textContent = `RM ${Number(totalSpent).toFixed(2)}`;
+            }
+        };
+
+        const renderOrdersPagination = () => {
+            const el = document.getElementById('ordersPaginationBar');
+            if (!el) return;
+
+            const { page, total_pages } = ordersPagination;
+            const disabledPrev = page <= 1;
+            const disabledNext = total_pages === 0 || page >= total_pages;
+
+            // Hide when there's no need to paginate
+            if (!total_pages || total_pages <= 1) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+                return;
+            }
+
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+
+            el.innerHTML = `
+                <div class="text-sm text-gray-500">第 ${page} / ${total_pages} 页</div>
+                <div class="flex items-center gap-2">
+                    <button id="ordersPrevBtn" class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed" ${disabledPrev ? 'disabled' : ''}>上一页</button>
+                    <button id="ordersNextBtn" class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed" ${disabledNext ? 'disabled' : ''}>下一页</button>
+                </div>
+            `;
+
+            const prevBtn = document.getElementById('ordersPrevBtn');
+            const nextBtn = document.getElementById('ordersNextBtn');
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => {
+                    if (ordersPagination.page > 1) {
+                        ordersPagination.page -= 1;
+                        loadOrders(currentCustomerId);
+                    }
+                });
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => {
+                    if (ordersPagination.page < ordersPagination.total_pages) {
+                        ordersPagination.page += 1;
+                        loadOrders(currentCustomerId);
+                    }
+                });
+            }
+        };
+
+        const renderOrders = (data) => {
+            const tbody = document.getElementById('ordersTableBody');
+            if (!tbody) return;
+
+            if (!data || !data.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-gray-500 text-sm">暂无订单记录</td></tr>`;
+                renderOrdersPagination();
+                return;
+            }
+
+            const getStatusBadge = (status) => {
+                const statusMap = {
+                    'Pending': { bg: 'bg-yellow-100', text: 'text-yellow-800', label: '待处理' },
+                    'Processing': { bg: 'bg-blue-100', text: 'text-blue-800', label: '处理中' },
+                    'Shipped': { bg: 'bg-indigo-100', text: 'text-indigo-800', label: '已发货' },
+                    'Delivered': { bg: 'bg-green-100', text: 'text-green-800', label: '已送达' },
+                    'Cancelled': { bg: 'bg-red-100', text: 'text-red-800', label: '已取消' }
+                };
+                const config = statusMap[status] || { bg: 'bg-gray-100', text: 'text-gray-800', label: status };
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}">${config.label}</span>`;
+            };
+
+            tbody.innerHTML = data.map(order => {
+                const date = order.created_at || order.createdAt || '-';
+                const formattedDate = date !== '-' ? new Date(date).toLocaleString() : '-';
+                const amount = order.total != null ? `RM ${Number(order.total).toFixed(2)}` : '-';
+                
+                return `
+                <tr class="hover:bg-gray-50/50 transition-colors">
+                    <td class="px-4 py-3 font-medium">
+                        <a href="/order_detail.html?id=${order.id}" class="text-blue-600 hover:text-blue-800 hover:underline">${order.id}</a>
+                    </td>
+                    <td class="px-4 py-3 text-gray-500">${formattedDate}</td>
+                    <td class="px-4 py-3 text-gray-800">${order.customer_name || '-'}</td>
+                    <td class="px-4 py-3 text-gray-500">${order.customer_phone || '-'}</td>
+                    <td class="px-4 py-3 text-gray-800 font-medium">${amount}</td>
+                    <td class="px-4 py-3">
+                        ${getStatusBadge(order.status)}
+                    </td>
+                </tr>
+            `}).join('');
+        };
+
+        window.editAddress = (addrId) => {
+            const addr = addressesData.find(a => a.id === addrId);
+            if (!addr) return;
+
+            document.getElementById('addressFormTitle').textContent = '编辑地址';
+            const form = document.getElementById('addressForm');
+            form.elements['id'].value = addr.id;
+            form.name.value = addr.name || '';
+            form.phone.value = addr.phone || '';
+            form.region.value = addr.region || '';
+            form.city.value = addr.city || '';
+            form.address.value = addr.address || '';
+            form.postcode.value = addr.postcode || '';
+            form.is_default.checked = !!addr.is_default;
+
+            setModalOpen(document.getElementById('addressFormModal'), true);
+        };
+
+        window.deleteAddress = async (addrId) => {
+            if (!window.CustomConfirm) return;
+            const confirmed = await window.CustomConfirm.show('确认删除', '您确定要删除这个地址吗？此操作不可恢复。');
+            if (confirmed) {
+                try {
+                    const res = await fetch(`/api/customers/${currentCustomerId}/addresses/${addrId}`, {
+                        method: 'DELETE'
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || '删除失败');
+                    if (window.Toast) window.Toast.success('地址已删除');
+                    loadAddresses(currentCustomerId);
+                } catch (err) {
+                    if (window.Toast) window.Toast.error(err.message);
+                }
+            }
+        };
+
+        window.setDefaultAddress = async (addrId) => {
+            const addr = addressesData.find(a => a.id === addrId);
+            if (!addr) return;
+
+            try {
+                const payload = { ...addr, is_default: 1 };
+                const res = await fetch(`/api/customers/${currentCustomerId}/addresses/${addrId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || '设置失败');
+                if (window.Toast) window.Toast.success('已设为默认地址');
+                loadAddresses(currentCustomerId);
+            } catch (err) {
+                if (window.Toast) window.Toast.error(err.message);
+            }
+        };
+
+        const initCustomerDetail = () => {
+            // 登录状态检查
+            const isLoggedIn = (localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'));
+            if (!isLoggedIn) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            const id = getCustomerIdFromUrl();
+            if (!id) {
+                if (window.Toast) window.Toast.error('缺少顾客ID');
+                setTimeout(() => { history.back(); }, 1500);
+                return;
+            }
+            
+            currentCustomerId = id;
+            ordersPagination = { page: 1, limit: 10, total: 0, total_pages: 0 };
+            loadCustomerDetail(id);
+            loadAddresses(id);
+            loadOrders(id);
+
+            const openStatementBtn = document.getElementById('openStatementBtn');
+            if (openStatementBtn && openStatementBtn.dataset.bound !== '1') {
+                openStatementBtn.dataset.bound = '1';
+                openStatementBtn.addEventListener('click', () => {
+                    if (!currentCustomerId) return;
+                    const dates = getDefaultStatementDates();
+                    const url = `/customer_statement.html?id=${encodeURIComponent(currentCustomerId)}&from=${encodeURIComponent(dates.from)}&to=${encodeURIComponent(dates.to)}&as_of=${encodeURIComponent(dates.as_of)}`;
+                    window.open(url, '_blank');
+                });
+            }
+
+            document.getElementById('addAddressBtn').addEventListener('click', () => {
+                document.getElementById('addressFormTitle').textContent = '新增地址';
+                const form = document.getElementById('addressForm');
+                form.reset();
+                form.elements['id'].value = '';
+                setModalOpen(document.getElementById('addressFormModal'), true);
+            });
+
+            document.getElementById('closeAddressFormModalBtn').addEventListener('click', () => {
+                setModalOpen(document.getElementById('addressFormModal'), false);
+            });
+
+            document.getElementById('cancelAddressBtn').addEventListener('click', () => {
+                setModalOpen(document.getElementById('addressFormModal'), false);
+            });
+
+            document.getElementById('addressForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const form = e.target;
+                const addrId = form.elements['id'].value;
+                const payload = {
+                    name: form.name.value,
+                    phone: form.phone.value,
+                    region: form.region.value,
+                    city: form.city.value,
+                    address: form.address.value,
+                    postcode: form.postcode.value,
+                    is_default: form.is_default.checked ? 1 : 0
+                };
+
+                const url = addrId ? `/api/customers/${currentCustomerId}/addresses/${addrId}` : `/api/customers/${currentCustomerId}/addresses`;
+                const method = addrId ? 'PUT' : 'POST';
+
+                try {
+                    const res = await fetch(url, {
+                        method,
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || '保存失败');
+                    if (window.Toast) window.Toast.success(data.message || '保存成功');
+                    setModalOpen(document.getElementById('addressFormModal'), false);
+                    loadAddresses(currentCustomerId);
+                } catch (err) {
+                    if (window.Toast) window.Toast.error(err.message);
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isCustomerDetailPage()) {
+                    closeOverlays();
+                }
+            });
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initCustomerDetail);
+        } else {
+            initCustomerDetail();
+        }
+
+        // Turbo Drive navigation support
+        document.addEventListener('turbo:render', () => {
+            if (isCustomerDetailPage()) {
+                initCustomerDetail();
+            }
+        });
+        })();
+    </script>
+</body>
+</html>

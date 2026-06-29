@@ -1,0 +1,40 @@
+{
+  "planPath": "docs/superpowers/plans/2026-05-28-promotion-relational-tiers.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "Task 1: DB Schema + Data Migration",
+      "status": "pending",
+      "description": "**Goal:** Create `promotion_products` and `promotion_tiers` tables, add `promotions.mix_match` column, enable FK enforcement per-connection, and migrate all existing JSON promotion data into the new tables inside `init_db()`.\n\n**Files:**\n- Modify: `app.py:347-350` (get_db_connection)\n- Modify: `app.py:899-915` (promotions table block in init_db)\n\n**Acceptance Criteria:**\n- [ ] `promotion_products` and `promotion_tiers` tables exist after app start\n- [ ] `promotions.mix_match` column exists (idempotent ALTER)\n- [ ] Every existing promotion has matching rows in both new tables\n- [ ] Re-running `init_db()` a second time does not duplicate rows or error\n- [ ] `PRAGMA foreign_keys = ON` runs on every new connection\n\n**Verify:** `python app.py` starts → `sqlite3 B2B.db \".tables\"` shows `promotion_products` and `promotion_tiers` → `SELECT * FROM promotion_tiers;` shows migrated tier rows\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"sqlite3 B2B.db \\\".tables\\\"\", \"acceptanceCriteria\": [\"promotion_products table exists\", \"promotion_tiers table exists\", \"promotions.mix_match column exists\", \"existing promotions have rows in new tables\", \"init_db idempotent\"]}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "Task 2: Update Serializer and Read Routes",
+      "status": "pending",
+      "blockedBy": [0],
+      "description": "**Goal:** Rewrite `_serialize_promotion` to read tiers and products from the new relational tables, and update `list_promotions` + `get_promotion` to batch-fetch from those tables instead of parsing JSON columns.\n\n**Files:**\n- Modify: `app.py:3732-3835` (_serialize_promotion, list_promotions, get_promotion)\n\n**Acceptance Criteria:**\n- [ ] `GET /api/promotions` returns each promotion with `tiers` array and `products` array (no `config` key)\n- [ ] `GET /api/promotions/<id>` returns the same shape including full product detail per tier's gift_product_id\n- [ ] `mix_match` is a top-level boolean field (not inside a config object)\n- [ ] Promotions with no tiers in the new table return `tiers: []`\n\n**Verify:** `curl http://localhost:5000/api/promotions` returns JSON array where each item has `\"tiers\": [...]`, `\"products\": [...]`, `\"mix_match\": false/true`, no `\"config\"` key\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"curl http://localhost:5000/api/promotions\", \"acceptanceCriteria\": [\"response has tiers array at top level\", \"response has products array at top level\", \"response has mix_match boolean at top level\", \"no config key in response\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 3: Update Validation and Write Routes",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "**Goal:** Update `_validate_promotion_payload` to accept the new flat payload shape (`tiers` at top level, `mix_match` at top level, no `config` wrapper), and update `create_promotion` + `update_promotion` to write to the new relational tables.\n\n**Files:**\n- Modify: `app.py:3878-4008` (_validate_promotion_payload, _validate_product_ids_exist new helper, create_promotion, update_promotion)\n\n**Acceptance Criteria:**\n- [ ] `POST /api/promotions` with valid payload creates rows in promotions, promotion_products, and promotion_tiers\n- [ ] `POST /api/promotions` with a gift_product_id pointing to non-existent product returns 400\n- [ ] `PUT /api/promotions/<id>` replaces all tier and product rows (delete + re-insert)\n- [ ] Neither create_promotion nor update_promotion writes to config, product_ids, or gift_product_id columns\n- [ ] A tiered_price tier missing bundle_price returns 400; a buy_gift tier missing gift_qty returns 400\n\n**Verify:** `curl -X POST http://localhost:5000/api/promotions -H \"Content-Type: application/json\" -d '{\"name\":\"Test\",\"type\":\"buy_gift\",\"mix_match\":false,\"product_ids\":[1],\"tiers\":[{\"trigger_qty\":2,\"gift_qty\":1,\"gift_product_id\":null}]}'` returns 201; `sqlite3 B2B.db \"SELECT * FROM promotion_tiers;\"` shows the tier row\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"sqlite3 B2B.db \\\"SELECT * FROM promotion_tiers;\\\"\", \"acceptanceCriteria\": [\"POST creates relational rows\", \"invalid product IDs rejected with 400\", \"PUT replaces tiers via delete+reinsert\", \"no JSON column writes\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 4: Order Engine — Cumulative buy_gift",
+      "status": "pending",
+      "blockedBy": [2],
+      "description": "**Goal:** Update `_apply_promotions_to_order` to read products and tiers from the new relational tables and change the buy_gift branch to milestone-style cumulative firing — all qualifying tiers fire once each. Update `_calc_tiered_bundle_total` to use new DB field names.\n\n**Files:**\n- Modify: `app.py:2850-2946` (_calc_tiered_bundle_total, _apply_promotions_to_order)\n\n**Acceptance Criteria:**\n- [ ] An order with 4 qualifying items (tiers at 2 and 4) injects two separate gift line-items\n- [ ] An order with 1 qualifying item injects no gift line-items\n- [ ] An order with 3 qualifying items (tiers at 2 and 4) injects only the tier-1 gift\n- [ ] tiered_price stacking behaviour is unchanged\n- [ ] If reading promotions from DB fails, order creation continues unaffected\n\n**Verify:** Create order in admin UI for a buy_gift promotion with two tiers (buy 2 → gift A, buy 4 → gift B); buying 4 units shows two gift lines on the order detail page\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"manual: create order with 4 qualifying items, verify 2 gift lines appear\", \"acceptanceCriteria\": [\"4 items triggers both tiers\", \"1 item triggers no tiers\", \"3 items triggers only tier-1\", \"tiered_price unchanged\", \"DB failure is fail-safe\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 5: Frontend — Per-Tier Gift Picker and New Payload Shape",
+      "status": "pending",
+      "blockedBy": [2],
+      "description": "**Goal:** Update `templates/package.html` so each buy_gift tier row has an inline gift product selector, the save payload uses flat tiers array with trigger_qty field names, prefillFromServer uses p.tiers/p.mix_match, and fmtTiers renders using new field names.\n\n**Files:**\n- Modify: `templates/package.html` (script block)\n\n**Acceptance Criteria:**\n- [ ] Each buy_gift tier row shows '同款' button (default) that becomes a product chip when selected\n- [ ] Clicking the button opens the existing single-select product picker; confirming writes the product to that tier row\n- [ ] Saving a promotion sends flat tiers array with trigger_qty/gift_qty/gift_product_id keys\n- [ ] Editing an existing promotion with per-tier gift products pre-populates the chips correctly\n- [ ] fmtTiers in the list table shows per-tier gift product names (or '同款' when null)\n- [ ] tiered_price save/load continues to work with trigger_qty/bundle_price field names\n\n**Verify:** Open /package.html, create buy_gift promotion with two tiers: tier 1 = buy 2, gift 1, 同款; tier 2 = buy 4, gift 1, pick a specific product. Save → edit the same promotion → both tiers prefill correctly.\n\n```json:metadata\n{\"files\": [\"templates/package.html\"], \"verifyCommand\": \"manual: open /package.html, create and re-edit buy_gift promotion with mixed tiers\", \"acceptanceCriteria\": [\"tier row shows gift selector\", \"picker writes gift to specific tier row\", \"save sends flat tiers array\", \"prefill restores per-tier gifts\", \"fmtTiers shows product names\", \"tiered_price works with new field names\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-05-28T00:00:00"
+}

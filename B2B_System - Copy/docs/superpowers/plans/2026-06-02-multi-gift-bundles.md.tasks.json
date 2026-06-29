@@ -1,0 +1,40 @@
+{
+  "planPath": "docs/superpowers/plans/2026-06-02-multi-gift-bundles.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "Task 1: DB — promotion_tier_gifts table + auto-migrate",
+      "status": "completed",
+      "description": "**Goal:** Create the `promotion_tier_gifts` table and back-fill all existing buy_gift tier rows into it on startup.\n\n**Files:**\n- Modify: `app.py` (`init_db` ~line 988–1000)\n\n**Acceptance Criteria:**\n- [ ] `promotion_tier_gifts` table created with `id, tier_id, gift_qty, gift_product_id` and CASCADE FK from `promotion_tiers`\n- [ ] Existing buy_gift tiers back-filled on startup\n- [ ] Second restart does not duplicate rows\n\n**Verify:** Start Flask, query `promotion_tier_gifts`, restart, verify count unchanged.\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"manual: start Flask, query promotion_tier_gifts, restart, verify count unchanged\", \"acceptanceCriteria\": [\"promotion_tier_gifts table created with CASCADE FK\", \"existing buy_gift tiers back-filled\", \"second restart does not duplicate rows\"]}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "Task 2: Backend API — read/write promotion_tier_gifts",
+      "status": "completed",
+      "blockedBy": [0],
+      "description": "**Goal:** All promotion API endpoints expose a `gifts` array per buy_gift tier, and create/update write to `promotion_tier_gifts`.\n\n**Files:**\n- Modify: `app.py` (list_promotions ~3973, get_promotion ~4035, _validate_promotion_payload ~4135, _validate_product_ids_exist call sites, create_promotion ~4226, update_promotion ~4278)\n\n**Acceptance Criteria:**\n- [ ] GET /api/promotions includes gifts array per tier\n- [ ] GET /api/promotions/<id> includes gifts array per tier\n- [ ] POST with tiers[].gifts array persists all gift rows\n- [ ] PUT replaces gift rows correctly\n\n**Verify:** POST /api/promotions with tiers[].gifts array of length 2, GET confirms both gifts returned.\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"manual: POST /api/promotions with gifts array, GET /api/promotions confirm gifts array returned\", \"acceptanceCriteria\": [\"GET includes gifts array per tier\", \"POST with gifts array persists\", \"PUT replaces gift rows\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 3: Admin UI — multi-gift sub-rows per tier (package.html)",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Each buy_gift tier row has a sub-list of gift items (qty + product picker + delete), with an '添加赠品' button.\n\n**Files:**\n- Modify: `templates/package.html` (addGiftTierRow ~572, save handler ~691, prefillFromServer ~741, preview builder ~978)\n\n**Acceptance Criteria:**\n- [ ] Tier row shows gift sub-list with add-gift button\n- [ ] Save sends tiers[].gifts array\n- [ ] Prefill restores gifts from API's gifts array\n- [ ] Tier with no valid gift rows excluded from save payload\n\n**Verify:** Create buy_gift promo with two gifts on one tier, save, reopen, both gifts appear.\n\n```json:metadata\n{\"files\": [\"templates/package.html\"], \"verifyCommand\": \"manual: open /package.html, create buy_gift promo with two gift items, save, reopen\", \"acceptanceCriteria\": [\"gift sub-list shown per tier\", \"add-gift button works\", \"save sends gifts array\", \"prefill restores gifts\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 4: Customer product page — multi-gift badges + modal (product.html)",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Product page badges show all gifts per tier; promo detail modal lists all gifts with images.\n\n**Files:**\n- Modify: `templates/customer/product.html` (badge builder, openPromoModal gift rendering)\n\n**Acceptance Criteria:**\n- [ ] Badge shows all gifts per tier (e.g., 买4送1件A+1件B)\n- [ ] Custom_label tier unaffected\n- [ ] Modal lists all gifts with image+name x qty\n- [ ] Null gift_product shows 同款商品\n\n**Verify:** Customer product page with multi-gift tier promo — badge shows both gifts, modal lists both.\n\n```json:metadata\n{\"files\": [\"templates/customer/product.html\"], \"verifyCommand\": \"manual: customer product page with multi-gift promo, verify badge and modal\", \"acceptanceCriteria\": [\"badge shows all gifts\", \"modal lists all gifts with images\", \"null gift shows 同款商品\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 5: Checkout — loop over tier.gifts for gift calculation (checkout.html)",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** `applyGifts` iterates `tier.gifts` array so all gifts for each qualifying tier appear in the checkout preview.\n\n**Files:**\n- Modify: `templates/customer/checkout.html` (addGift ~529, applyGifts ~545)\n\n**Acceptance Criteria:**\n- [ ] All gifts per qualifying tier appear in checkout preview\n- [ ] lower_tier_stacking still works\n- [ ] Same-product gift consolidation still merges rows\n- [ ] No crash when gifts array absent\n\n**Verify:** Buy_gift promo with 2 gifts on tier, add qualifying qty, checkout preview shows both gift rows.\n\n```json:metadata\n{\"files\": [\"templates/customer/checkout.html\"], \"verifyCommand\": \"manual: multi-gift promo, qualifying cart qty, checkout preview shows all gifts\", \"acceptanceCriteria\": [\"all gifts per tier in checkout preview\", \"lower_tier_stacking works\", \"same-product consolidation works\", \"no crash on missing gifts array\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-06-02T12:00:00"
+}

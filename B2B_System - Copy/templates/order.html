@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 订单管理</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+    <style>
+        .toast-container {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+        }
+        
+        .toast {
+            padding: 16px 32px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            animation: toastSlideDown 0.3s ease-out forwards;
+        }
+        
+        @keyframes toastSlideDown {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- Sidebar (整合自组件) -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header (整合自组件) -->
+            <b2b-header title="订单管理"></b2b-header>
+
+            <!-- Main Content Placeholder -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <div class="space-y-4">
+                    <!-- Page Header -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
+                        <div>
+                            <h1 class="text-2xl font-bold text-gray-900">订单管理</h1>
+                            <p class="text-sm text-gray-500 mt-1">集中处理、追踪并管理所有客户的订单状态</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="relative flex">
+                                <div class="relative">
+                                    <i class='bx bx-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400'></i>
+                                    <input type="text" id="searchInput" placeholder="搜索顾客姓名或订单号..." class="pl-10 pr-4 py-2 border border-gray-200 rounded-l-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all w-64 h-10">
+                                </div>
+                                <button class="bg-gray-100 border border-l-0 border-gray-200 text-gray-700 px-4 py-2 rounded-r-lg text-sm font-medium hover:bg-gray-200 h-10 transition-colors">搜索</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab & Action Bar -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-2 flex flex-col sm:flex-row justify-between items-center">
+                        <!-- Tabs -->
+                        <div class="flex items-center gap-1 overflow-x-auto w-full sm:w-auto" id="statusTabsContainer">
+                            <button data-status="" class="status-tab px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg whitespace-nowrap">全部订单</button>
+                            <button data-status="pending" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">
+                                新订单
+                                <span class="tab-badge bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full leading-none hidden">0</span>
+                            </button>
+                            <button data-status="verifying" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">待核实<span class="tab-badge bg-yellow-500 text-white text-xs px-1.5 py-0.5 rounded-full leading-none hidden">0</span></button>
+                            <button data-status="paid" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">已付款<span class="tab-badge bg-emerald-500 text-white text-xs px-1.5 py-0.5 rounded-full leading-none hidden">0</span></button>
+                            <button data-status="processing" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">备货中<span class="tab-badge bg-blue-500 text-white text-xs px-1.5 py-0.5 rounded-full leading-none hidden">0</span></button>
+                            <button data-status="shipped" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">已出货<span class="tab-badge bg-indigo-500 text-white text-xs px-1.5 py-0.5 rounded-full leading-none hidden">0</span></button>
+                            <button data-status="completed" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">已完成</button>
+                            <button data-status="cancelled" class="status-tab px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 rounded-lg whitespace-nowrap flex items-center gap-2">已取消</button>
+                        </div>
+                    </div>
+
+                    <!-- List Header Card -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-4 flex items-center text-sm font-medium text-gray-500">
+                        <div class="w-12"><input type="checkbox" id="selectAllCheckbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"></div>
+                        <div class="w-48">订单号</div>
+                        <div class="flex-1">顾客名字</div>
+                        <div class="w-24 text-center">订单总数</div>
+                        <div class="w-32 text-center">应付总额</div>
+                        <div class="w-24 text-center">汇款单据</div>
+                        <div class="w-32 text-center">物流公司</div>
+                        <div class="w-28 text-center">订单状态</div>
+                        <div class="w-40 text-center">创建/修改时间</div>
+                        <div class="w-24 text-right">操作</div>
+                    </div>
+
+                    <!-- Orders Container -->
+                    <div id="ordersContainer" class="space-y-4">
+                        <!-- Skeleton Loading -->
+                        <div id="loadingSkeleton" class="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-8 flex justify-center items-center">
+                            <div class="flex items-center justify-center gap-2 text-gray-400">
+                                <i class='bx bx-loader-alt animate-spin text-xl text-blue-500'></i>
+                                <span>正在加载订单数据...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pagination Footer Card -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-4 flex flex-col sm:flex-row justify-between items-center text-sm text-gray-600">
+                        <div class="flex items-center gap-4">
+                            <div class="flex items-center gap-2">
+                                <span>每页显示</span>
+                                <select id="perPageSelect" class="border border-gray-200 rounded-md py-1 px-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                                    <option value="10">10 条</option>
+                                    <option value="20">20 条</option>
+                                    <option value="50">50 条</option>
+                                </select>
+                            </div>
+                            <span id="totalOrdersText">共 0 个订单</span>
+                        </div>
+                        <div class="flex items-center gap-4 mt-4 sm:mt-0">
+                            <button id="prevPageBtn" class="flex items-center gap-1 text-gray-400 hover:text-gray-600 disabled:opacity-50" disabled>
+                                <i class='bx bx-chevron-left'></i> 上一页
+                            </button>
+                            <span id="pageInfoText" class="font-medium text-gray-900">第 1/1 页</span>
+                            <button id="nextPageBtn" class="flex items-center gap-1 text-gray-400 hover:text-gray-600 disabled:opacity-50" disabled>
+                                下一页 <i class='bx bx-chevron-right'></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <!-- Bottom Floating Action Bar -->
+    <div id="bottomActionBar" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-200 px-6 py-3 flex items-center gap-6 transition-all duration-300 transform translate-y-[150%] opacity-0 z-50">
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold" id="selectedCountBadge">0</div>
+                <span class="text-sm font-medium text-gray-700">已选择项</span>
+            </div>
+            <div class="h-6 w-px bg-gray-200"></div>
+            <button id="cancelSelectionBtn" class="text-sm text-gray-500 hover:text-gray-900 font-medium">取消选择</button>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="batchStatusBtn" class="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-xl text-sm font-medium transition-colors flex items-center gap-2">
+                <i class='bx bx-refresh'></i> 更新状态
+            </button>
+            <button id="batchPrintBtn" class="px-4 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl text-sm font-medium transition-colors flex items-center gap-2">
+                <i class='bx bx-printer'></i> 批量打印
+            </button>
+            <button class="px-4 py-2 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl text-sm font-medium transition-colors flex items-center gap-2">
+                <i class='bx bx-export'></i> 导出
+            </button>
+            <button id="batchDeleteBtn" class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-sm font-medium transition-colors flex items-center gap-2">
+                <i class='bx bx-trash'></i> 批量删除
+            </button>
+        </div>
+    </div>
+    
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Batch Status Modal -->
+    <div id="batchStatusModal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] hidden flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-gray-900">批量更新订单状态</h3>
+                <button type="button" class="text-gray-400 hover:text-gray-600 transition-colors" onclick="closeBatchStatusModal()">
+                    <i class='bx bx-x text-2xl'></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <p class="text-sm text-gray-500 mb-4">将为选中的 <span id="batchStatusCount" class="font-bold text-blue-600">0</span> 个订单更新状态：</p>
+                <select id="batchStatusSelect" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    <option value="pending">新订单</option>
+                    <option value="verifying">待核实</option>
+                    <option value="paid">已付款</option>
+                    <option value="processing">备货中</option>
+                    <option value="shipped">已出货</option>
+                    <option value="completed">已完成</option>
+                    <option value="cancelled">已取消</option>
+                </select>
+            </div>
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+                <button type="button" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors" onclick="closeBatchStatusModal()">取消</button>
+                <button type="button" id="saveBatchStatusBtn" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors" onclick="saveBatchStatus()">确定更新</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Preview & Payment Modal (Fullscreen) -->
+    <div id="receiptPreviewModal" class="fixed inset-0 bg-black/90 z-[110] hidden flex flex-col items-center justify-center p-4">
+        <!-- Close button (fixed top right) -->
+        <button type="button" class="absolute top-6 right-6 w-10 h-10 bg-black/50 hover:bg-black/80 text-white rounded-full flex items-center justify-center transition-all z-20" onclick="closeReceiptModal()" title="关闭预览">
+            <i class='bx bx-x text-3xl'></i>
+        </button>
+        
+        <!-- Background click to close -->
+        <div class="absolute inset-0 z-0" onclick="closeReceiptModal()"></div>
+        
+        <!-- Centered Container -->
+        <div class="relative z-10 flex flex-col items-center justify-center w-full max-w-2xl gap-4">
+            <!-- Image Area -->
+            <img id="receiptPreviewImage" src="" alt="汇款单据" class="w-full max-h-[calc(100vh-180px)] object-contain shadow-2xl rounded-xl bg-gray-900/50">
+            <iframe id="receiptPreviewPdf" src="" class="w-full h-[calc(100vh-180px)] shadow-2xl rounded-xl bg-white hidden" title="汇款单据 PDF"></iframe>
+            
+            <!-- Footer Area (attached to image bottom) -->
+            <div class="w-full max-w-2xl bg-white/95 backdrop-blur-md border border-gray-200 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xl rounded-xl">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center hidden sm:flex">
+                        <i class='bx bx-receipt text-2xl'></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium mb-0.5">订单应付总额</p>
+                        <p class="text-2xl font-bold text-gray-900 leading-none" id="receiptOrderAmount">RM 0.00</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <a id="receiptOpenLink" href="#" target="_blank" class="flex-1 sm:flex-none px-6 py-2.5 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors text-center">新标签页打开</a>
+                    <button type="button" class="flex-1 sm:flex-none px-6 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors" onclick="closeReceiptModal()">关闭</button>
+                    <button type="button" id="confirmPaymentBtn" class="flex-1 sm:flex-none px-8 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-md hover:shadow-lg flex items-center justify-center gap-2" onclick="confirmReceiptPayment()">
+                        <i class='bx bx-check-circle text-lg'></i> 确认已付款
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <input type="file" id="receiptUploadInput" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf" class="hidden">
+
+    <script>
+        (() => {
+        // Toast function
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return; // 避免在非当前页面触发找不到元素的错误
+            
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            
+            const icon = document.createElement('i');
+            icon.style.fontSize = '24px';
+            if (type === 'success') {
+                icon.className = 'bx bx-check-circle text-green-500';
+            } else {
+                icon.className = 'bx bx-error-circle text-red-500';
+            }
+            
+            const text = document.createElement('span');
+            text.textContent = message;
+            
+            toast.appendChild(icon);
+            toast.appendChild(text);
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-20px)';
+                toast.style.transition = 'all 0.3s ease-in';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Status badge helper
+        function getStatusBadge(status) {
+            const s = (status || '').toLowerCase();
+            let bg = 'bg-gray-100', text = 'text-gray-600', border = 'border-gray-200', label = status || '未知';
+            
+            if (s === 'pending') { bg = 'bg-gray-100'; text = 'text-gray-700'; border = 'border-gray-200'; label = '新订单'; }
+            else if (s === 'verifying') { bg = 'bg-yellow-50'; text = 'text-yellow-700'; border = 'border-yellow-200'; label = '待核实'; }
+            else if (s === 'paid') { bg = 'bg-emerald-50'; text = 'text-emerald-700'; border = 'border-emerald-200'; label = '已付款'; }
+            else if (s === 'processing') { bg = 'bg-blue-50'; text = 'text-blue-700'; border = 'border-blue-200'; label = '备货中'; }
+            else if (s === 'shipped') { bg = 'bg-indigo-50'; text = 'text-indigo-700'; border = 'border-indigo-200'; label = '已出货'; }
+            else if (s === 'completed') { bg = 'bg-green-50'; text = 'text-green-700'; border = 'border-green-200'; label = '已完成'; }
+            else if (s === 'cancelled') { bg = 'bg-red-50'; text = 'text-red-700'; border = 'border-red-200'; label = '已取消'; }
+            
+            return `<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${bg} ${text} border ${border}">${label}</span>`;
+        }
+
+        // Format currency
+        function formatCurrency(amount) {
+            return 'RM ' + Number(amount || 0).toFixed(2);
+        }
+        
+        // Format date
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const d = new Date(dateStr);
+                return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '-');
+            } catch (e) {
+                return dateStr;
+            }
+        }
+
+        let allOrders = [];
+        let filteredOrders = [];
+        let currentPage = 1;
+        let itemsPerPage = 10;
+        let currentStatusFilter = 'pending';
+        let latestCourierMap = {};
+        
+        // Use a Set to track selected order IDs across pages
+        const selectedOrderIds = new Set();
+
+        let isSelectAllBound = false;
+
+        function updateSelectAllState() {
+            const selectAll = document.getElementById('selectAllCheckbox');
+            const checkboxes = document.querySelectorAll('.order-checkbox');
+            const bottomActionBar = document.getElementById('bottomActionBar');
+            const selectedCountBadge = document.getElementById('selectedCountBadge');
+            
+            if (!selectAll) return;
+
+            const checkedCount = selectedOrderIds.size;
+            
+            // Determine if all visible checkboxes on the CURRENT page are checked
+            const visibleCheckedCount = document.querySelectorAll('.order-checkbox:checked').length;
+            selectAll.checked = checkboxes.length > 0 && visibleCheckedCount === checkboxes.length;
+            selectAll.indeterminate = visibleCheckedCount > 0 && visibleCheckedCount < checkboxes.length;
+            
+            // Update badge count
+            if (selectedCountBadge) {
+                selectedCountBadge.textContent = checkedCount;
+            }
+            
+            // Show/hide bottom action bar
+            if (bottomActionBar) {
+                if (checkedCount > 0) {
+                    bottomActionBar.classList.remove('translate-y-[150%]', 'opacity-0');
+                    bottomActionBar.classList.add('translate-y-0', 'opacity-100');
+                } else {
+                    bottomActionBar.classList.add('translate-y-[150%]', 'opacity-0');
+                    bottomActionBar.classList.remove('translate-y-0', 'opacity-100');
+                }
+            }
+        }
+
+        // Handle checkbox logic
+        function setupCheckboxes() {
+            const selectAll = document.getElementById('selectAllCheckbox');
+            const checkboxes = document.querySelectorAll('.order-checkbox');
+            const cancelSelectionBtn = document.getElementById('cancelSelectionBtn');
+            
+            if (!selectAll) return;
+            
+            // First, sync checkboxes with our global Set
+            checkboxes.forEach(cb => {
+                if (selectedOrderIds.has(cb.value)) {
+                    cb.checked = true;
+                }
+            });
+
+            // Bind Select all click only once
+            if (!isSelectAllBound) {
+                selectAll.addEventListener('change', (e) => {
+                    const isChecked = e.target.checked;
+                    const currentCheckboxes = document.querySelectorAll('.order-checkbox');
+                    
+                    currentCheckboxes.forEach(cb => {
+                        cb.checked = isChecked;
+                        if (isChecked) {
+                            selectedOrderIds.add(cb.value);
+                        } else {
+                            selectedOrderIds.delete(cb.value);
+                        }
+                    });
+                    updateSelectAllState();
+                });
+                
+                if (cancelSelectionBtn) {
+                    cancelSelectionBtn.addEventListener('click', () => {
+                        selectAll.checked = false;
+                        selectAll.indeterminate = false;
+                        const currentCheckboxes = document.querySelectorAll('.order-checkbox');
+                        currentCheckboxes.forEach(cb => {
+                            cb.checked = false;
+                        });
+                        selectedOrderIds.clear();
+                        updateSelectAllState();
+                    });
+                }
+                
+                isSelectAllBound = true;
+            }
+
+            // Individual checkbox click
+            checkboxes.forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        selectedOrderIds.add(e.target.value);
+                    } else {
+                        selectedOrderIds.delete(e.target.value);
+                    }
+                    updateSelectAllState();
+                });
+            });
+            
+            // Initialize state
+            updateSelectAllState();
+        }
+
+        // Fetch orders
+        async function fetchOrders() {
+            try {
+                const response = await fetch('/api/orders');
+                if (!response.ok) throw new Error('网络响应错误');
+                const data = await response.json();
+                allOrders = data.data || [];
+                await fetchLatestCouriersForShippedOrders(allOrders);
+                updateTabCounts();
+                applyFilters();
+            } catch (error) {
+                console.error('获取订单失败:', error);
+                const loadingSkeleton = document.getElementById('loadingSkeleton');
+                if (loadingSkeleton) {
+                    loadingSkeleton.innerHTML = `
+                        <div class="flex flex-col items-center justify-center gap-2 text-red-500">
+                            <i class='bx bx-error-circle text-3xl mb-1'></i>
+                            <p>加载订单数据失败，请刷新重试</p>
+                        </div>
+                    `;
+                }
+                showToast('加载订单数据失败', 'error');
+            }
+        }
+
+        async function fetchLatestCouriersForShippedOrders(orderList) {
+            try {
+                const shippedIds = (orderList || [])
+                    .filter(o => (o.status || '').toLowerCase() === 'shipped')
+                    .map(o => o.id)
+                    .filter(Boolean);
+
+                if (shippedIds.length === 0) {
+                    latestCourierMap = {};
+                    return;
+                }
+
+                const res = await fetch('/api/orders/trackings/bulk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ order_ids: shippedIds })
+                });
+                const payload = await res.json();
+                if (!res.ok) throw new Error(payload.message || '获取物流记录失败');
+
+                const data = payload.data || {};
+                const map = {};
+                shippedIds.forEach(id => {
+                    const rows = Array.isArray(data[id]) ? data[id] : [];
+                    const firstWithCourier = rows.find(r => r && r.courier) || rows[0];
+                    map[id] = (firstWithCourier && firstWithCourier.courier) ? firstWithCourier.courier : '-';
+                });
+                latestCourierMap = map;
+            } catch (e) {
+                latestCourierMap = {};
+            }
+        }
+
+        // Apply search and status filters
+        function applyFilters() {
+            const searchInput = document.getElementById('searchInput');
+            const keyword = (searchInput ? searchInput.value : '').toLowerCase();
+            
+            filteredOrders = allOrders.filter(order => {
+                const customerName = (order.customer?.name || order.customer_name || '').toLowerCase();
+                const orderId = (order.id || '').toString().toLowerCase();
+                const matchKeyword = customerName.includes(keyword) || orderId.includes(keyword);
+                
+                const s = (order.status || 'pending').toLowerCase();
+                const matchStatus = currentStatusFilter === '' || s === currentStatusFilter;
+                
+                return matchKeyword && matchStatus;
+            });
+            
+            currentPage = 1;
+            renderOrders();
+        }
+
+        // Update tab counts
+        function updateTabCounts() {
+            const counts = {};
+            allOrders.forEach(order => {
+                const s = (order.status || 'pending').toLowerCase();
+                counts[s] = (counts[s] || 0) + 1;
+            });
+            
+            document.querySelectorAll('.status-tab').forEach(tab => {
+                const status = tab.dataset.status;
+                const badge = tab.querySelector('.tab-badge');
+                if (!badge) return;
+                
+                if (status && counts[status] > 0) {
+                    badge.textContent = counts[status];
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            });
+
+            const receiptInput = document.getElementById('receiptUploadInput');
+            if (receiptInput && !receiptInput.dataset.bound) {
+                receiptInput.dataset.bound = '1';
+                receiptInput.addEventListener('change', async (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    const orderId = currentReceiptUploadOrderId;
+                    if (!file || !orderId) return;
+
+                    try {
+                        const formData = new FormData();
+                        formData.append('receipt', file);
+                        const res = await fetch('/api/orders/upload-receipt', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        const result = await res.json();
+                        if (!res.ok) {
+                            throw new Error(result.message || '上传失败');
+                        }
+
+                        await bindReceiptToOrder(orderId, result.receipt_url);
+                        showToast('单据已上传，订单状态已更新为“待核实”');
+                        fetchOrders();
+                    } catch (error) {
+                        console.error('Upload receipt error:', error);
+                        showToast(error.message, 'error');
+                    } finally {
+                        currentReceiptUploadOrderId = null;
+                        receiptInput.value = '';
+                    }
+                });
+            }
+        }
+
+        // Render orders
+        function renderOrders() {
+            const container = document.getElementById('ordersContainer');
+            if (!container) return;
+            
+            const totalOrdersText = document.getElementById('totalOrdersText');
+            const pageInfoText = document.getElementById('pageInfoText');
+            const prevPageBtn = document.getElementById('prevPageBtn');
+            const nextPageBtn = document.getElementById('nextPageBtn');
+            const selectAll = document.getElementById('selectAllCheckbox');
+            
+            // Reset select all checkbox
+            if (selectAll) {
+                selectAll.checked = false;
+                selectAll.indeterminate = false;
+            }
+            
+            const totalOrders = filteredOrders.length;
+            const totalPages = Math.max(1, Math.ceil(totalOrders / itemsPerPage));
+            
+            // Ensure current page is valid
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+            
+            // Calculate pagination
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, totalOrders);
+            const currentOrders = filteredOrders.slice(startIndex, endIndex);
+            
+            // Update UI elements
+            if (totalOrdersText) totalOrdersText.textContent = `共 ${totalOrders} 个订单`;
+            if (pageInfoText) pageInfoText.textContent = `第 ${currentPage}/${totalPages} 页`;
+            
+            if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
+            if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
+            
+            container.innerHTML = '';
+            
+            if (currentOrders.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col items-center justify-center py-16 px-4">
+                        <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
+                            <i class='bx bx-receipt text-3xl text-gray-400'></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-gray-900 mb-1">暂无订单记录</h3>
+                        <p class="text-gray-500 text-sm">当前系统中还没有任何订单。</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            currentOrders.forEach(order => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-4 flex items-center hover:shadow-md transition-shadow group text-sm';
+                
+                const customerName = order.customer?.name || order.customer_name || '-';
+                const orderId = order.id || '-';
+                const itemCount = order.items?.length || 1; // Assuming 1 if not available
+                
+                // Create an avatar based on customer name initial
+                const initial = customerName !== '-' ? customerName.charAt(0).toUpperCase() : '?';
+                const avatarHtml = `<div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm flex-shrink-0">${initial}</div>`;
+                
+                const createTime = formatDate(order.createdAt || order.date);
+                const updateTime = formatDate(order.updatedAt || order.createdAt || order.date);
+                const orderStatus = (order.status || 'pending').toLowerCase();
+                
+                const canManageReceipt = orderStatus === 'pending' || orderStatus === 'verifying';
+                const receiptHtml = order.receipt_url 
+                    ? `<div class="flex items-center justify-center gap-2">
+                        <button type="button" onclick="showReceiptModal('${order.id}', '${order.receipt_url}', '${order.total}', '${orderStatus}')" class="text-blue-600 hover:text-blue-800 transition-colors" title="预览单据与快捷审核"><i class='bx bx-file text-xl'></i></button>
+                        ${canManageReceipt ? `<button type="button" onclick="deleteReceipt('${order.id}')" class="text-red-500 hover:text-red-700 transition-colors" title="删除单据"><i class='bx bx-trash text-xl'></i></button>` : ''}
+                    </div>`
+                    : (canManageReceipt
+                        ? `<button type="button" onclick="startReceiptUpload('${order.id}')" class="text-blue-600 hover:text-blue-800 transition-colors" title="上传单据"><i class='bx bx-upload text-xl'></i></button>`
+                        : `<span class="text-gray-400">-</span>`);
+
+                let courierName = '-';
+                if (orderStatus === 'shipped') {
+                    const deliveryMethod = (order.delivery_method || 'shipping').toLowerCase();
+                    if (deliveryMethod === 'pickup') {
+                        courierName = '自取';
+                    } else {
+                        courierName = order.courier || latestCourierMap[order.id] || '-';
+                    }
+                }
+                
+                card.innerHTML = `
+                        <div class="w-12 flex-shrink-0"><input type="checkbox" class="order-checkbox rounded border-gray-300 text-blue-600 focus:ring-blue-500" value="${order.id}"></div>
+                        <div class="w-56 flex-shrink-0 flex flex-col justify-center pr-4">
+                            <div class="font-medium text-gray-700 text-sm truncate" title="${orderId}">${orderId}</div>
+                            ${order.is_dropship ? '<div class="mt-1"><span class="px-2 py-0.5 text-xs font-semibold bg-purple-100 text-purple-700 rounded border border-purple-200">Dropship</span></div>' : ''}
+                        </div>
+                        <div class="flex-1 flex items-center gap-3 min-w-0 pr-4">
+                        ${avatarHtml}
+                        <span class="font-semibold text-gray-900">${customerName}</span>
+                    </div>
+                    <div class="w-24 text-center text-gray-900 font-medium">${itemCount} 件</div>
+                    <div class="w-32 text-center font-bold text-green-500">${formatCurrency(order.total)}</div>
+                    <div class="w-24 text-center flex items-center justify-center">${receiptHtml}</div>
+                    <div class="w-32 text-center text-gray-900 font-medium truncate" title="${courierName}">${courierName}</div>
+                    <div class="w-28 text-center">
+                        ${getStatusBadge(order.status || '新订单')}
+                    </div>
+                    <div class="w-40 text-center text-xs text-gray-500 flex flex-col gap-1">
+                        <span>创: ${createTime}</span>
+                        <span>改: ${updateTime}</span>
+                    </div>
+                    <div class="w-24 text-right flex items-center justify-end gap-2">
+                        <a href="/order_detail.html?id=${order.id}" class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors" title="查看详情">
+                            <i class='bx bx-search-alt-2 text-lg'></i>
+                        </a>
+                        <button class="w-8 h-8 rounded-lg border border-red-100 flex items-center justify-center text-red-500 hover:bg-red-50 transition-colors" title="删除" onclick="deleteOrder('${order.id}')">
+                            <i class='bx bx-trash text-lg'></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            
+            // Re-setup checkboxes after rendering
+            setupCheckboxes();
+        }
+
+        // Initialize pagination listeners
+        function setupPagination() {
+            const perPageSelect = document.getElementById('perPageSelect');
+            const prevPageBtn = document.getElementById('prevPageBtn');
+            const nextPageBtn = document.getElementById('nextPageBtn');
+
+            if (perPageSelect) {
+                perPageSelect.addEventListener('change', (e) => {
+                    itemsPerPage = parseInt(e.target.value, 10);
+                    currentPage = 1;
+                    renderOrders();
+                });
+            }
+
+            if (prevPageBtn) {
+                prevPageBtn.addEventListener('click', () => {
+                    if (currentPage > 1) {
+                        currentPage--;
+                        renderOrders();
+                    }
+                });
+            }
+
+            if (nextPageBtn) {
+                nextPageBtn.addEventListener('click', () => {
+                    const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
+                    if (currentPage < totalPages) {
+                        currentPage++;
+                        renderOrders();
+                    }
+                });
+            }
+        }
+        
+        // Delete order function
+        async function deleteOrder(orderId) {
+            if (!confirm(`确定要删除订单 ${orderId} 吗？`)) return;
+            
+            try {
+                const response = await fetch(`/api/orders/${orderId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || '删除失败');
+                }
+                
+                // Optimistic UI update
+                allOrders = allOrders.filter(o => o.id !== orderId);
+                filteredOrders = filteredOrders.filter(o => o.id !== orderId);
+                renderOrders();
+                showToast(`订单 ${orderId} 已删除`);
+            } catch (error) {
+                console.error('Delete order error:', error);
+                showToast(error.message, 'error');
+            }
+        }
+        
+        // Batch delete function
+        let isBatchDeleteBound = false;
+        
+        function setupBatchDelete() {
+            const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+            if (!batchDeleteBtn) return;
+            
+            if (!isBatchDeleteBound) {
+                batchDeleteBtn.addEventListener('click', async () => {
+                    if (selectedOrderIds.size === 0) return;
+                    
+                    const orderIds = Array.from(selectedOrderIds);
+                    
+                    if (!confirm(`确定要删除选中的 ${orderIds.length} 个订单吗？`)) return;
+                    
+                    try {
+                        const response = await fetch('/api/orders/bulk-delete', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({ ids: orderIds })
+                        });
+                        
+                        if (!response.ok) {
+                            const data = await response.json();
+                            throw new Error(data.message || '批量删除失败');
+                        }
+                        
+                        // Optimistic UI update
+                        allOrders = allOrders.filter(o => !orderIds.includes(o.id.toString()));
+                        filteredOrders = filteredOrders.filter(o => !orderIds.includes(o.id.toString()));
+                        
+                        // Reset selections
+                        selectedOrderIds.clear();
+                        const selectAll = document.getElementById('selectAllCheckbox');
+                        if (selectAll) {
+                            selectAll.checked = false;
+                            selectAll.indeterminate = false;
+                        }
+                        
+                        renderOrders();
+                        showToast(`已成功删除 ${orderIds.length} 个订单`);
+                        
+                        // Hide bottom action bar
+                        const bottomActionBar = document.getElementById('bottomActionBar');
+                        if (bottomActionBar) {
+                            bottomActionBar.classList.add('translate-y-[150%]', 'opacity-0');
+                            bottomActionBar.classList.remove('translate-y-0', 'opacity-100');
+                        }
+                    } catch (error) {
+                        console.error('Bulk delete orders error:', error);
+                        showToast(error.message, 'error');
+                    }
+                });
+                isBatchDeleteBound = true;
+            }
+        }
+        
+        // Batch print function
+        let isBatchPrintBound = false;
+        
+        function setupBatchPrint() {
+            const batchPrintBtn = document.getElementById('batchPrintBtn');
+            if (!batchPrintBtn) return;
+            
+            if (!isBatchPrintBound) {
+                batchPrintBtn.addEventListener('click', () => {
+                    if (selectedOrderIds.size === 0) return;
+                    
+                    const orderIds = Array.from(selectedOrderIds);
+                    sessionStorage.setItem('print_order_ids', JSON.stringify(orderIds));
+                    localStorage.setItem('print_order_ids', JSON.stringify(orderIds));
+                    window.open(`/customer/invoice.html?ids=${orderIds.join(',')}&mode=batch_print&source=admin`, '_blank');
+                });
+                isBatchPrintBound = true;
+            }
+        }
+
+        // Batch status function
+        let isBatchStatusBound = false;
+
+        function setupBatchStatus() {
+            const batchStatusBtn = document.getElementById('batchStatusBtn');
+            if (!batchStatusBtn) return;
+            
+            if (!isBatchStatusBound) {
+                batchStatusBtn.addEventListener('click', () => {
+                    if (selectedOrderIds.size === 0) return;
+                    document.getElementById('batchStatusCount').textContent = selectedOrderIds.size;
+                    document.getElementById('batchStatusModal').classList.remove('hidden');
+                });
+                isBatchStatusBound = true;
+            }
+        }
+
+        function closeBatchStatusModal() {
+            document.getElementById('batchStatusModal').classList.add('hidden');
+        }
+
+        async function saveBatchStatus() {
+            if (selectedOrderIds.size === 0) return;
+            
+            const newStatus = document.getElementById('batchStatusSelect').value;
+            const orderIds = Array.from(selectedOrderIds);
+            
+            const btn = document.getElementById('saveBatchStatusBtn');
+            const originalText = btn.textContent;
+            btn.textContent = '更新中...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch('/api/orders/bulk-status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ ids: orderIds, status: newStatus })
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || '批量更新失败');
+                }
+                
+                showToast(`已成功更新 ${orderIds.length} 个订单的状态`);
+                closeBatchStatusModal();
+                
+                // Clear selection
+                selectedOrderIds.clear();
+                const selectAll = document.getElementById('selectAllCheckbox');
+                if (selectAll) {
+                    selectAll.checked = false;
+                    selectAll.indeterminate = false;
+                }
+                
+                // Hide bottom action bar
+                const bottomActionBar = document.getElementById('bottomActionBar');
+                if (bottomActionBar) {
+                    bottomActionBar.classList.add('translate-y-[150%]', 'opacity-0');
+                    bottomActionBar.classList.remove('translate-y-0', 'opacity-100');
+                }
+                
+                // Refresh data
+                fetchOrders();
+            } catch (error) {
+                console.error('Bulk update status error:', error);
+                showToast(error.message, 'error');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // Receipt Preview Modal Functions
+        let currentReceiptOrderId = null;
+        let currentReceiptUploadOrderId = null;
+
+        function isPdfUrl(url) {
+            return /\.pdf(\?|#|$)/i.test(url || '');
+        }
+
+        function startReceiptUpload(orderId) {
+            currentReceiptUploadOrderId = orderId;
+            const input = document.getElementById('receiptUploadInput');
+            if (!input) return;
+            input.value = '';
+            input.click();
+        }
+
+        async function bindReceiptToOrder(orderId, receiptUrl) {
+            const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ receipt_url: receiptUrl })
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || '更新单据失败');
+            }
+            return data;
+        }
+
+        async function deleteReceipt(orderId) {
+            if (!confirm(`确定要删除订单 ${orderId} 的汇款单据吗？`)) return;
+            try {
+                const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.message || '删除失败');
+                }
+                showToast('汇款单据已删除，订单状态已恢复为“新订单”');
+                fetchOrders();
+            } catch (error) {
+                console.error('Delete receipt error:', error);
+                showToast(error.message, 'error');
+            }
+        }
+
+        function showReceiptModal(orderId, receiptUrl, totalAmount, orderStatus) {
+            currentReceiptOrderId = orderId;
+            const modal = document.getElementById('receiptPreviewModal');
+            const img = document.getElementById('receiptPreviewImage');
+            const pdf = document.getElementById('receiptPreviewPdf');
+            const amountText = document.getElementById('receiptOrderAmount');
+            const confirmBtn = document.getElementById('confirmPaymentBtn');
+            const openLink = document.getElementById('receiptOpenLink');
+            
+            if (openLink) openLink.href = receiptUrl;
+
+            if (modal && img && pdf && amountText) {
+                if (isPdfUrl(receiptUrl)) {
+                    pdf.src = receiptUrl;
+                    pdf.classList.remove('hidden');
+                    img.classList.add('hidden');
+                    img.src = '';
+                } else {
+                    img.src = receiptUrl;
+                    img.classList.remove('hidden');
+                    pdf.classList.add('hidden');
+                    pdf.src = '';
+                }
+                amountText.textContent = formatCurrency(totalAmount);
+                
+                // 仅在待核实 (verifying) 状态下显示确认付款按钮
+                if (orderStatus === 'verifying') {
+                    confirmBtn.style.display = 'flex';
+                } else {
+                    confirmBtn.style.display = 'none';
+                }
+                
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function closeReceiptModal() {
+            const modal = document.getElementById('receiptPreviewModal');
+            const img = document.getElementById('receiptPreviewImage');
+            const pdf = document.getElementById('receiptPreviewPdf');
+            
+            if (modal && img && pdf) {
+                modal.classList.add('hidden');
+                // Clear source after a short delay to allow transition (if any)
+                setTimeout(() => {
+                    img.src = '';
+                    pdf.src = '';
+                    pdf.classList.add('hidden');
+                    img.classList.remove('hidden');
+                    currentReceiptOrderId = null;
+                }, 300);
+            }
+        }
+
+        async function confirmReceiptPayment() {
+            if (!currentReceiptOrderId) return;
+            
+            const btn = document.getElementById('confirmPaymentBtn');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = `<i class='bx bx-loader-alt animate-spin text-lg'></i> 处理中...`;
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`/api/orders/${currentReceiptOrderId}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ status: 'paid' })
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || '更新订单状态失败');
+                }
+                
+                showToast('订单已成功更新为“已付款”状态');
+                closeReceiptModal();
+                fetchOrders();
+            } catch (error) {
+                console.error('Confirm payment error:', error);
+                showToast(error.message, 'error');
+            } finally {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
+        }
+
+        // Initialize
+        function initPage() {
+            const container = document.getElementById('ordersContainer');
+            if (!container) return; // Not on the order page, exit gracefully
+
+            fetchOrders();
+            setupPagination();
+            setupBatchDelete();
+            setupBatchPrint();
+            setupBatchStatus();
+            
+            // Setup tabs
+            document.querySelectorAll('.status-tab').forEach(tab => {
+                tab.addEventListener('click', (e) => {
+                    const btn = e.currentTarget;
+                    currentStatusFilter = btn.dataset.status || '';
+                    
+                    // Update styles
+                    document.querySelectorAll('.status-tab').forEach(t => {
+                        t.classList.remove('text-white', 'bg-blue-600');
+                        t.classList.add('text-gray-600', 'hover:text-gray-900');
+                    });
+                    btn.classList.remove('text-gray-600', 'hover:text-gray-900');
+                    btn.classList.add('text-white', 'bg-blue-600');
+                    
+                    applyFilters();
+                });
+            });
+
+            const defaultTab = document.querySelector('.status-tab[data-status="pending"]');
+            if (defaultTab) {
+                document.querySelectorAll('.status-tab').forEach(t => {
+                    t.classList.remove('text-white', 'bg-blue-600');
+                    t.classList.add('text-gray-600', 'hover:text-gray-900');
+                });
+                defaultTab.classList.remove('text-gray-600', 'hover:text-gray-900');
+                defaultTab.classList.add('text-white', 'bg-blue-600');
+            }
+
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput && !searchInput.dataset.bound) {
+                searchInput.dataset.bound = "1";
+                searchInput.addEventListener('input', (e) => {
+                    applyFilters();
+                });
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initPage);
+        } else {
+            initPage();
+        }
+        
+        if (!window.__orderPageTurboBound) {
+            document.addEventListener('turbo:load', initPage);
+            window.__orderPageTurboBound = true;
+        }
+
+        // Export functions to global scope for inline handlers
+        window.deleteOrder = deleteOrder;
+        window.closeBatchStatusModal = closeBatchStatusModal;
+        window.saveBatchStatus = saveBatchStatus;
+        window.showReceiptModal = showReceiptModal;
+        window.closeReceiptModal = closeReceiptModal;
+        window.confirmReceiptPayment = confirmReceiptPayment;
+        window.startReceiptUpload = startReceiptUpload;
+        window.deleteReceipt = deleteReceipt;
+        })();
+    </script>
+</body>
+</html>

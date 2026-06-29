@@ -1,0 +1,24 @@
+# Databases (contain live business/customer data — never publish)
+*.db
+*.sqlite
+*.sqlite3
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Duplicate archive
+B2B_System - Copy.zip
+
+# Runtime user uploads (receipts/PDFs/images contain customer data — not source)
+B2B_System - Copy/static/uploads/
+static/uploads/
+
+# Env / secrets
+.env
+*.env
+
+# OS noise
+Thumbs.db
+.DS_Store

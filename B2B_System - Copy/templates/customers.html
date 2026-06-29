@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 顾客管理</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- 使用自定义组件加载侧边栏 -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            
+            <!-- 使用自定义组件加载顶部导航栏 -->
+            <b2b-header title="顾客管理"></b2b-header>
+
+            <!-- 提取的 <main> 元素内容 -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">顾客管理</h2>
+                        <p class="text-sm text-gray-500 mt-1">在这里管理您的系统顾客、查看资料及地址簿。</p>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <div class="relative">
+                            <input type="text" id="searchInput" placeholder="搜索姓名/公司/账号" class="w-64 pl-10 pr-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm transition-all">
+                            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        </div>
+                        <button id="searchBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all duration-200 shadow-sm flex items-center">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            搜索
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 顾客列表表格 -->
+                <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider w-10">
+                                        <input type="checkbox" id="selectAll" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    </th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">ID</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">公司名称</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">联系人</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">联系方式</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">状态</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customerTableBody" class="divide-y divide-gray-100">
+                                <!-- 数据将通过 JS 动态加载 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        let customersData = [];
+
+        const isCustomersPage = () => window.location.pathname === '/customers.html' || window.location.pathname === '/customers';
+
+        const loadCustomers = async () => {
+            const searchInput = document.getElementById('searchInput');
+            if (!searchInput) return;
+            const keyword = searchInput.value;
+            
+            try {
+                const res = await fetch(`/api/customers?keyword=${encodeURIComponent(keyword)}`);
+                if (!res.ok) throw new Error('加载失败');
+                customersData = await res.json();
+                renderCustomers(customersData);
+            } catch (err) {
+                if (window.Toast) window.Toast.error(err.message);
+            }
+        };
+
+        const renderCustomers = (data) => {
+            const tbody = document.getElementById('customerTableBody');
+            if (!tbody) return;
+            const selectAll = document.getElementById('selectAll');
+            
+            if (selectAll) {
+                selectAll.checked = false;
+            }
+
+            if (!data.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500 text-sm">暂无顾客数据</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(c => `
+                <tr class="hover:bg-gray-50/50 transition-colors">
+                    <td class="px-6 py-4">
+                        <input type="checkbox" class="customer-checkbox rounded border-gray-300 text-blue-600 focus:ring-blue-500" value="${c.id}">
+                    </td>
+                    <td class="px-6 py-4 text-sm font-medium text-gray-900">#${c.id}</td>
+                    <td class="px-6 py-4 text-sm text-gray-800">${c.company_name || '-'}</td>
+                    <td class="px-6 py-4 text-sm text-gray-800">${c.contact_name || '-'}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${c.phone || '-'}</td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${c.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                            ${c.status === 'active' ? '正常' : '禁用'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-right font-medium">
+                        <a
+                            href="/customer_detail.html?id=${c.id}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-blue-600 hover:text-blue-900 transition-colors bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg inline-flex"
+                        >
+                            详细
+                        </a>
+                    </td>
+                </tr>
+            `).join('');
+        };
+
+        const initCustomers = () => {
+            // 登录状态检查
+            const isLoggedIn = (localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'));
+            if (!isLoggedIn) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            document.getElementById('searchBtn').addEventListener('click', loadCustomers);
+            document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') loadCustomers();
+            });
+
+            // Checkbox interactions
+            const selectAll = document.getElementById('selectAll');
+            const tbody = document.getElementById('customerTableBody');
+
+            if (selectAll && tbody) {
+                selectAll.addEventListener('change', (e) => {
+                    const checkboxes = tbody.querySelectorAll('.customer-checkbox');
+                    checkboxes.forEach(cb => {
+                        cb.checked = e.target.checked;
+                    });
+                });
+
+                tbody.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('customer-checkbox')) {
+                        const checkboxes = tbody.querySelectorAll('.customer-checkbox');
+                        const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+                        
+                        selectAll.checked = allChecked && checkboxes.length > 0;
+                    }
+                });
+            }
+
+            loadCustomers();
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initCustomers);
+        } else {
+            initCustomers();
+        }
+
+        // Turbo Drive navigation support
+        if (!window.__customersPageTurboBound) {
+            document.addEventListener('turbo:render', () => {
+                if (isCustomersPage()) {
+                    initCustomers();
+                }
+            });
+            window.__customersPageTurboBound = true;
+        }
+        })();
+    </script>
+</body>
+</html>

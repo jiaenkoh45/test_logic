@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<script src="https://unpkg.com/lucide@latest"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-i18n="B2B 平台 - 结账">B2B 平台 - 结账</title>
+
+<style>
+/* 继承了 layout.html 中的 body, .sidebar, .layout-main 等样式 */
+
+.header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:20px;
+}
+
+.header h2{
+  margin:0;
+  color:#3b82f6;
+}
+
+.back-link{
+  text-decoration:none;
+  color:#3b82f6;
+  font-size:14px;
+  font-weight:500;
+}
+
+.back-link:hover{
+  text-decoration:underline;
+}
+
+/* Layout */
+.container{
+  display:grid;
+  grid-template-columns: 2.5fr 1fr;
+  gap:20px;
+}
+
+/* Card */
+.card{
+  background:#fff;
+  border-radius:12px;
+  padding:20px;
+  box-shadow:0 6px 20px rgba(0,0,0,0.05);
+}
+
+/* Table */
+table{
+  width:100%;
+  border-collapse:collapse;
+}
+
+th,td{
+  padding:14px;
+  border-bottom:1px solid #eee;
+  text-align:center;
+}
+
+th{
+  background:#eef2ff;
+}
+
+/* Image */
+img{
+  width:50px;
+  border-radius:6px;
+}
+
+.name-cell{
+  text-align:left;
+  font-weight:500;
+}
+
+/* Form */
+.form-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+  margin-top:15px;
+}
+
+label{
+  font-size:13px;
+  color:#555;
+  margin-bottom:4px;
+  display:block;
+}
+
+input,select,textarea{
+  width:100%;
+  padding:8px;
+  border-radius:8px;
+  border:1px solid #ccc;
+  font-size:14px;
+  box-sizing:border-box;
+}
+
+textarea{
+  min-height:80px;
+}
+
+.full{
+  grid-column:1 / -1;
+}
+
+/* checkbox */
+.save-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:10px;
+}
+
+.save-row input{
+  width:auto;
+  margin:0;
+}
+
+/* Summary */
+.summary-row{
+  display:flex;
+  justify-content:space-between;
+  margin:10px 0;
+}
+
+.total{
+  font-size:22px;
+  font-weight:600;
+  color:#2563eb;
+}
+
+/* Button */
+.btn{
+  width:100%;
+  padding:14px;
+  border:none;
+  border-radius:12px;
+  background:linear-gradient(135deg,#3b82f6,#2563eb);
+  color:#fff;
+  font-size:15px;
+  cursor:pointer;
+}
+
+/* Back button */
+.back-btn{
+  margin-bottom:15px;
+  display:inline-block;
+  background:#e5e7eb;
+  padding:8px 14px;
+  border-radius:8px;
+  text-decoration:none;
+  color:#333;
+  font-size:14px;
+}
+
+/* Modal */
+.modal{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.4);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index: 1000;
+}
+
+.modal-box{
+  background:#fff;
+  padding:30px;
+  border-radius:12px;
+  text-align:center;
+}
+
+/* 移动端响应式 */
+@media (max-width: 768px) {
+  .container {
+    grid-template-columns: 1fr;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+</style>
+<script src="/customer/i18n.js"></script>
+</head>
+
+<body>
+
+<!-- 公共布局容器 -->
+<div id="layout-container"></div>
+
+<div class="layout-main" style="display:none;" id="page-content">
+
+  <div class="layout-content-wrapper">
+
+    <!-- 返回按钮 -->
+    <div style="margin-bottom: 20px;">
+      <a href="product.html" class="back-link" data-i18n="← 返回">← 返回</a>
+    </div>
+
+    <div class="container">
+
+<div>
+<!-- CART -->
+<div class="card">
+<div class="table-container">
+<table>
+<thead>
+<tr>
+<th>SKU</th>
+<th data-i18n="图片">图片</th>
+<th data-i18n="商品信息">商品信息</th>
+<th data-i18n="成本">成本</th>
+<th data-i18n="数量">数量</th>
+<th data-i18n="总计">总计</th>
+<th data-i18n="操作">操作</th>
+</tr>
+</thead>
+
+<tbody id="orderBody"></tbody>
+</table>
+</div>
+
+<!-- SHIPPING & DROPSHIP HEADER -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; margin-bottom: 15px;">
+  <h3 data-i18n="收货详情" style="margin: 0;">收货详情</h3>
+  <div style="display: flex; align-items: center; gap: 8px;">
+    <input type="checkbox" id="isDropship" onchange="toggleDropship()" style="width: 16px; height: 16px;">
+    <label for="isDropship" style="font-size: 15px; font-weight: bold; color: #1e293b; cursor: pointer;">Dropship Order</label>
+  </div>
+</div>
+
+<div id="dropshipFields" style="display: none; padding: 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 20px;">
+  <div class="full" style="margin-bottom: 15px;">
+    <label style="font-size: 13px; color: #64748b; margin-bottom: 5px; display: block;">Order ID</label>
+    <input type="text" id="dropshipOrderId" placeholder="Shopee/Lazada Order ID" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1;">
+  </div>
+  <div class="full">
+    <label style="font-size: 13px; color: #64748b; margin-bottom: 5px; display: block;">Airway bill</label>
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+      <label for="awbFile" style="background:#f1f5f9; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; border:1px solid #cbd5e1; color:#334155; font-weight:500; transition:all 0.2s ease;" data-i18n="选择文件">选择文件</label>
+      <input type="file" id="awbFile" accept=".pdf,.png,.jpg,.jpeg" style="display:none;">
+      <span id="awbFileName" style="font-size:13px; color:#64748b;" data-i18n="未选择任何文件">未选择任何文件</span>
+    </div>
+    <div id="awbStatus" style="font-size:12px; color:#666;"></div>
+    <input type="hidden" id="awbUrl">
+  </div>
+</div>
+
+<!-- SHIPPING SECTION -->
+<div id="shippingSection">
+
+<select id="addressSelect" onchange="loadAddress()" class="full">
+<option value="" data-i18n="- 从地址簿中选择 -">- 从地址簿中选择 -</option>
+</select>
+
+<div class="form-grid">
+
+<div>
+<label data-i18n="收件人姓名 *">收件人姓名 *</label>
+<input id="rcvName" placeholder="全名" data-i18n-placeholder="全名" required>
+</div>
+
+<div>
+<label data-i18n="电话号码 *">电话号码 *</label>
+<input id="rcvPhone" placeholder="电话号码" data-i18n-placeholder="电话号码" required>
+</div>
+
+<div class="full">
+<label data-i18n="街道地址 *">街道地址 *</label>
+<textarea id="street" placeholder="街道 / 单元 / 建筑" data-i18n-placeholder="街道 / 单元 / 建筑" required></textarea>
+</div>
+
+<div>
+<label data-i18n="城市 *">城市 *</label>
+<input id="city" placeholder="城市" data-i18n-placeholder="城市" required>
+</div>
+
+<div>
+<label data-i18n="邮政编码 *">邮政编码 *</label>
+<input id="postcode" placeholder="邮政编码" data-i18n-placeholder="邮政编码" required>
+</div>
+
+<div class="full">
+<label data-i18n="州/省份 *">州/省份 *</label>
+	<select id="region" onchange="calcTotal()" required>
+	<option value="" data-i18n="选择州/省份">选择州/省份</option>
+
+	<!-- West Malaysia -->
+	<option value="柔佛" data-region="west" data-i18n="柔佛 (Johor)">柔佛 (Johor)</option>
+	<option value="吉打" data-region="west" data-i18n="吉打 (Kedah)">吉打 (Kedah)</option>
+	<option value="吉兰丹" data-region="west" data-i18n="吉兰丹 (Kelantan)">吉兰丹 (Kelantan)</option>
+	<option value="吉隆坡" data-region="west" data-i18n="吉隆坡 (Kuala Lumpur)">吉隆坡 (Kuala Lumpur)</option>
+	<option value="纳闽" data-region="west" data-i18n="纳闽 (Labuan)">纳闽 (Labuan)</option>
+	<option value="马六甲" data-region="west" data-i18n="马六甲 (Melaka)">马六甲 (Melaka)</option>
+	<option value="森美兰" data-region="west" data-i18n="森美兰 (Negeri Sembilan)">森美兰 (Negeri Sembilan)</option>
+	<option value="彭亨" data-region="west" data-i18n="彭亨 (Pahang)">彭亨 (Pahang)</option>
+	<option value="槟城" data-region="west" data-i18n="槟城 (Penang)">槟城 (Penang)</option>
+	<option value="霹雳" data-region="west" data-i18n="霹雳 (Perak)">霹雳 (Perak)</option>
+	<option value="玻璃市" data-region="west" data-i18n="玻璃市 (Perlis)">玻璃市 (Perlis)</option>
+	<option value="布城" data-region="west" data-i18n="布城 (Putrajaya)">布城 (Putrajaya)</option>
+	<option value="雪兰莪" data-region="west" data-i18n="雪兰莪 (Selangor)">雪兰莪 (Selangor)</option>
+	<option value="登嘉楼" data-region="west" data-i18n="登嘉楼 (Terengganu)">登嘉楼 (Terengganu)</option>
+
+	<!-- East Malaysia -->
+	<option value="沙巴" data-region="east" data-i18n="沙巴 (Sabah)">沙巴 (Sabah)</option>
+	<option value="砂拉越" data-region="east" data-i18n="砂拉越 (Sarawak)">砂拉越 (Sarawak)</option>
+
+	<!-- Optional -->
+	<option value="新加坡" data-region="sg" data-i18n="新加坡 (Singapore)">新加坡 (Singapore)</option>
+	</select>
+</div>
+
+<div class="full">
+<label data-i18n="备注（可选）">备注（可选）</label>
+<textarea id="remarks" placeholder="送货备注" data-i18n-placeholder="送货备注"></textarea>
+</div>
+
+</div>
+
+<div class="save-row">
+<input type="checkbox" id="saveAddr">
+<label for="saveAddr" data-i18n="保存此地址">保存此地址</label>
+</div>
+</div>
+
+</div>
+
+</div>
+
+<div>
+<div class="card" style="margin-bottom: 20px; background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 15px 20px;">
+<h3 data-i18n="银行账户信息" style="margin-bottom: 12px; color: #1e293b; font-size: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">银行账户信息</h3>
+<div style="font-size: 14px; color: #334155; line-height: 1.6;">
+  <div style="font-weight: 600; margin-bottom: 4px; color: #0f172a;">DOODOO LIVE SDN BHD</div>
+  <div>Public Bank A/C No: <strong style="color: #0f172a; font-size: 15px; user-select: all;">3229626330</strong></div>
+</div>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+<h3 data-i18n="上传付款单据（可选）">上传付款单据（可选）</h3>
+<div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+  <label for="receiptFile" style="background:#f1f5f9; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; border:1px solid #cbd5e1; color:#334155; font-weight:500; transition:all 0.2s ease;" data-i18n="选择文件">选择文件</label>
+  <input type="file" id="receiptFile" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf" style="display:none;">
+  <span id="receiptFileName" style="font-size:13px; color:#64748b;" data-i18n="未选择任何文件">未选择任何文件</span>
+</div>
+<div id="receiptStatus" style="font-size:12px; color:#666;"></div>
+<input type="hidden" id="receiptUrl">
+</div>
+
+<div class="card">
+<h3 data-i18n="订单摘要">订单摘要</h3>
+
+<div class="summary-row">
+<span data-i18n="小计">小计</span>
+<span><span id="currencyPrefix">RM</span> <span id="subtotal">0</span></span>
+</div>
+
+<div class="summary-row">
+<span data-i18n="运费">运费</span>
+<span><span id="shippingCurrencyPrefix">RM</span> <span id="shipping">0</span></span>
+</div>
+
+<hr>
+
+<div class="summary-row total">
+<span data-i18n="总计">总计</span>
+<span><span id="grandCurrencyPrefix">RM</span> <span id="grand">0</span></span>
+</div>
+
+<br>
+
+<button class="btn" id="submitBtn" onclick="submitOrder()" data-i18n="提交订单">提交订单</button>
+
+</div>
+
+</div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3 data-i18n="订单已完成">订单已完成</h3>
+    <p id="orderId"></p>
+    <button onclick="closeModal()" data-i18n="确定">确定</button>
+  </div>
+</div>
+
+  </div> <!-- end of layout-content-wrapper -->
+</div>
+
+<script>
+// 动态加载 layout.html
+fetch('/customer/layout.html')
+  .then(response => {
+    if (!response.ok) throw new Error('Network response was not ok');
+    return response.text();
+  })
+  .then(data => {
+    document.getElementById('layout-container').innerHTML = data;
+    // 提取并执行 layout.html 中的 script
+    const scripts = document.getElementById('layout-container').getElementsByTagName('script');
+    for (let script of scripts) {
+      const newScript = document.createElement('script');
+      newScript.text = script.text;
+      document.body.appendChild(newScript);
+    }
+    
+    // --- 注入全局顶部组件 ---
+    const pageContent = document.getElementById('page-content');
+    const headerTemplate = document.getElementById('layout-header-template');
+    if (headerTemplate) {
+      const headerClone = headerTemplate.content.cloneNode(true);
+      pageContent.insertBefore(headerClone, pageContent.firstChild);
+      
+      document.getElementById('global-header-title').innerText = "/ " + (window.t ? window.t("结账") : "结账");
+    }
+    // ----------------------
+
+    if (window.updateLanguageDOM) window.updateLanguageDOM();
+
+    // 显示页面内容
+    pageContent.style.display = 'flex';
+  })
+  .catch(error => {
+    console.error('Error loading layout:', error);
+    document.getElementById('page-content').style.display = 'flex';
+  });
+
+var data = JSON.parse(localStorage.getItem("checkoutItems")) || [];
+var subtotal = 0;
+
+// ── Client-side promotion preview ───────────────────────────────────────────
+let _activePromos = [];
+let _promoByProductId = {};
+
+async function _loadPromosForCheckout() {
+  try {
+    const res = await fetch('/api/promotions?status=active');
+    if (!res.ok) return;
+    const promos = await res.json();
+    _activePromos = promos.filter(p => !p.is_expired);
+    _promoByProductId = {};
+    _activePromos.forEach(promo => {
+      (promo.products || []).map(p => p.id).forEach(pid => {
+        if (!_promoByProductId[pid]) _promoByProductId[pid] = [];
+        _promoByProductId[pid].push(promo);
+      });
+    });
+  } catch (e) { /* promos are optional — never break checkout */ }
+  renderCartItems();
+}
+
+function _calcBundleTotal(qty, tiersDesc, regularUnit) {
+  let remaining = qty, total = 0;
+  for (const t of tiersDesc) {
+    const tQty = t.trigger_qty || 0;
+    if (tQty <= 0) continue;
+    const n = Math.floor(remaining / tQty);
+    if (n > 0) { total += n * t.bundle_price; remaining -= n * tQty; }
+  }
+  return total + remaining * regularUnit;
+}
+
+function _buildPromoDisplayItems(items) {
+  const display = items.map(it => ({
+    ...it,
+    displayPrice: it.price,
+    promoLabel: null,
+    promoDetail: null,
+    isGift: false
+  }));
+
+  for (const promo of _activePromos) {
+    const pids = new Set((promo.products || []).map(p => p.id));
+    const tiers = promo.tiers || [];
+    if (!tiers.length) continue;
+    const mixMatch = !!promo.mix_match;
+
+    const matchIdx = display.reduce((acc, it, i) => {
+      if (it.product_id && pids.has(it.product_id) && !it.isGift) acc.push(i);
+      return acc;
+    }, []);
+    if (!matchIdx.length) continue;
+
+    if (promo.type === 'tiered_price') {
+      const sorted = [...tiers].sort((a, b) => (b.trigger_qty || 0) - (a.trigger_qty || 0));
+      if (mixMatch) {
+        const totalQty = matchIdx.reduce((s, i) => s + display[i].qty, 0);
+        if (totalQty > 0) {
+          const avgReg = matchIdx.reduce((s, i) => s + display[i].qty * display[i].price, 0) / totalQty;
+          const bundleTotal = _calcBundleTotal(totalQty, sorted, avgReg);
+          const eff = bundleTotal / totalQty;
+          const best = sorted.find(t => totalQty >= (t.trigger_qty || 0));
+          matchIdx.forEach(i => {
+            display[i].displayPrice = eff;
+            display[i].promoLabel = '组合价';
+            display[i].promoDetail = best ? `买 ${best.trigger_qty} 件 RM ${best.bundle_price.toFixed(2)} | Mix & Match` : null;
+          });
+        }
+      } else {
+        matchIdx.forEach(i => {
+          const qty = display[i].qty;
+          const reg = display[i].price;
+          const best = sorted.find(t => qty >= (t.trigger_qty || 0));
+          if (best) {
+            const bundleTotal = _calcBundleTotal(qty, sorted, reg);
+            display[i].displayPrice = bundleTotal / qty;
+            const n = Math.floor(qty / best.trigger_qty);
+            display[i].promoLabel = '组合价';
+            display[i].promoDetail = `买 ${best.trigger_qty} 件 RM ${best.bundle_price.toFixed(2)} x${n}`;
+          }
+        });
+      }
+    } else if (promo.type === 'buy_gift') {
+      const stackingMode = promo.lower_tier_stacking || 'once_per_set';
+      const sortedDesc = [...tiers].sort((a, b) => (b.trigger_qty || 0) - (a.trigger_qty || 0));
+      const addGift = (giftQty, srcIdx, tier, giftDef) => {
+        if (giftQty <= 0) return;
+        const g = giftDef || {};
+        const giftProductId = (g.gift_product_id != null) ? g.gift_product_id : (tier ? tier.gift_product_id : null);
+        const giftProductObj = (g.gift_product != null) ? g.gift_product : (tier ? tier.gift_product : null);
+        let giftName, giftImg;
+        if (giftProductId && giftProductObj) {
+          giftName = giftProductObj.name;
+          giftImg = giftProductObj.image_url || '';
+        } else if (giftProductId) {
+          giftName = `商品 #${giftProductId}`;
+          giftImg = '';
+        } else {
+          const src = display[srcIdx[0]];
+          giftName = src.name;
+          giftImg = src.img || '';
+        }
+        display.push({ sku: '-', name: giftName, img: giftImg, price: 0, displayPrice: 0, qty: giftQty, isGift: true, promoLabel: '赠品', promoDetail: null, product_id: giftProductId || null });
+      };
+      const applyGifts = (qty, srcIdx) => {
+        let remaining = qty;
+        for (let idx = 0; idx < sortedDesc.length; idx++) {
+          const tier = sortedDesc[idx];
+          const tQty = tier.trigger_qty || 1;
+          const n = Math.floor(remaining / tQty);
+          if (n === 0) continue;
+          const tierGifts = (tier.gifts && tier.gifts.length > 0) ? tier.gifts : [];
+          tierGifts.forEach(g => addGift(n * g.gift_qty, srcIdx, tier, g));
+          for (let j = idx + 1; j < sortedDesc.length; j++) {
+            const lower = sortedDesc[j];
+            const mult = stackingMode === 'proportional'
+              ? Math.floor(tQty / (lower.trigger_qty || 1))
+              : 1;
+            const lowerGifts = (lower.gifts && lower.gifts.length > 0) ? lower.gifts : [];
+            lowerGifts.forEach(g => addGift(n * mult * g.gift_qty, srcIdx, lower, g));
+          }
+          remaining -= n * tQty;
+        }
+      };
+      if (mixMatch) {
+        const totalQty = matchIdx.reduce((s, i) => s + display[i].qty, 0);
+        applyGifts(totalQty, matchIdx);
+      } else {
+        matchIdx.forEach(i => applyGifts(display[i].qty, [i]));
+      }
+    }
+  }
+  return display;
+}
+// ─────────────────────────────────────────────────────────────────────────────
+let isUploadingReceipt = false;
+let isUploadingAWB = false;
+let isSubmittingOrder = false;
+
+function getCheckoutCurrency() {
+  if (Array.isArray(data) && data.length > 0 && data[0].currency) {
+    return data[0].currency;
+  }
+  const customerInfoStr = localStorage.getItem("customer_info") || sessionStorage.getItem("customer_info") || "{}";
+  try {
+    const customerInfo = JSON.parse(customerInfoStr);
+    return customerInfo.price_view_type === 'singapore' ? 'SGD' : 'RM';
+  } catch (e) {
+    return 'RM';
+  }
+}
+
+function updateCurrencyLabels() {
+  const currency = getCheckoutCurrency();
+  const prefixIds = ["currencyPrefix", "shippingCurrencyPrefix", "grandCurrencyPrefix"];
+  prefixIds.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = currency;
+  });
+}
+
+function setSubmitButtonState(disabled, text) {
+  const submitBtn = document.getElementById("submitBtn");
+  if (!submitBtn) return;
+  submitBtn.disabled = disabled;
+  submitBtn.innerText = text;
+  submitBtn.style.opacity = disabled ? "0.7" : "1";
+  submitBtn.style.cursor = disabled ? "not-allowed" : "pointer";
+}
+
+function toggleDropship() {
+  const isDropship = document.getElementById("isDropship").checked;
+  const fields = document.getElementById("dropshipFields");
+  const shippingSection = document.getElementById("shippingSection");
+  
+  // Required fields to toggle
+  const reqFields = ["rcvName", "rcvPhone", "street", "city", "postcode", "region"];
+
+  if (isDropship) {
+    fields.style.display = "block";
+    shippingSection.style.display = "none";
+    reqFields.forEach(id => {
+      const el = document.getElementById(id);
+      if(el) el.removeAttribute("required");
+    });
+  } else {
+    fields.style.display = "none";
+    shippingSection.style.display = "block";
+    reqFields.forEach(id => {
+      const el = document.getElementById(id);
+      if(el) el.setAttribute("required", "required");
+    });
+  }
+  
+  // Recalculate totals (shipping becomes 0 if dropship)
+  calcTotal();
+}
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  const awbFileInput = document.getElementById('awbFile');
+  if (awbFileInput) {
+    awbFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      const nameSpan = document.getElementById('awbFileName');
+      const statusDiv = document.getElementById('awbStatus');
+      const urlInput = document.getElementById('awbUrl');
+      const submitBtn = document.getElementById('submitBtn');
+
+      if (!file) {
+        nameSpan.innerText = window.t ? window.t('未选择任何文件') : '未选择任何文件';
+        statusDiv.innerText = '';
+        urlInput.value = '';
+        return;
+      }
+
+      nameSpan.innerText = file.name;
+      statusDiv.innerText = (window.t ? window.t('Uploading Airway bill...') : 'Uploading Airway bill...');
+      statusDiv.style.color = '#3b82f6';
+      isUploadingAWB = true;
+      if(submitBtn) submitBtn.disabled = true;
+
+      const formData = new FormData();
+      formData.append('awb', file);
+
+      try {
+        const res = await fetch('/api/orders/upload-awb', {
+          method: 'POST',
+          body: formData
+        });
+        
+        const result = await res.json();
+        
+        if (res.ok) {
+          urlInput.value = result.awb_url;
+          statusDiv.innerText = (window.t ? window.t('Airway bill uploaded successfully!') : 'Airway bill uploaded successfully!');
+          statusDiv.style.color = '#10b981';
+        } else {
+          statusDiv.innerText = (window.t ? window.t('Upload failed: ') : 'Upload failed: ') + (result.message || 'Error');
+          statusDiv.style.color = '#ef4444';
+          urlInput.value = '';
+        }
+      } catch (err) {
+        console.error('AWB Upload error:', err);
+        statusDiv.innerText = (window.t ? window.t('Network error, upload failed') : 'Network error, upload failed');
+        statusDiv.style.color = '#ef4444';
+        urlInput.value = '';
+      } finally {
+        isUploadingAWB = false;
+        if(submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+});
+
+function renderCartItems() {
+  const currency = getCheckoutCurrency();
+  updateCurrencyLabels();
+  subtotal = 0;
+  var orderBody = document.getElementById("orderBody");
+  orderBody.innerHTML = "";
+
+  if (data.length === 0) {
+    orderBody.innerHTML = `<tr><td colspan="7" style="padding: 20px;">${window.t ? window.t('购物车为空') : '购物车为空'}</td></tr>`;
+    document.getElementById("subtotal").innerText = "0.00";
+    calcTotal();
+    return;
+  }
+
+  const rawDisplay = _buildPromoDisplayItems(data);
+  // Consolidate gift rows with same non-null product_id into one row
+  const _giftTotals = new Map();
+  const displayItems = [];
+  for (const row of rawDisplay) {
+    if (row.isGift && row.product_id !== null) {
+      if (_giftTotals.has(row.product_id)) {
+        _giftTotals.get(row.product_id).qty += row.qty;
+      } else {
+        _giftTotals.set(row.product_id, row);
+        displayItems.push(row);
+      }
+    } else {
+      displayItems.push(row);
+    }
+  }
+  const BADGE = (label, color, bg) =>
+    `<span style="display:inline-block;background:${bg};color:${color};border-radius:4px;padding:1px 7px;font-size:12px;font-weight:600;margin-right:6px;vertical-align:middle;">${label}</span>`;
+
+  displayItems.forEach((item, i) => {
+    const rowTotal = item.displayPrice * item.qty;
+    subtotal += rowTotal;
+    const isGift = item.isGift;
+
+    // Badge HTML
+    let badgeHtml = '';
+    if (item.promoLabel === '赠品')       badgeHtml = BADGE('赠品', '#fff', '#16a34a');
+    else if (item.promoLabel === '组合价') badgeHtml = BADGE('组合价', '#fff', '#2563eb');
+
+    // Price cell
+    let priceHtml;
+    if (isGift) {
+      priceHtml = `<span style="color:#16a34a;font-weight:600;">RM 0.00</span>`;
+    } else if (item.promoLabel === '组合价' && item.displayPrice !== item.price) {
+      priceHtml = `<del style="color:#94a3b8;font-size:12px;">${currency} ${Number(item.price).toFixed(2)}</del><br><span style="font-weight:600;">${currency} ${item.displayPrice.toFixed(2)}</span>`;
+    } else {
+      priceHtml = `${currency} ${Number(item.price).toFixed(2)}`;
+    }
+
+    // Detail line (rule text beneath the name)
+    const detailHtml = item.promoDetail
+      ? `<div style="font-size:11px;color:#64748b;margin-top:3px;">${item.promoDetail}</div>`
+      : '';
+
+    // Delete button (only for real cart items, not gift rows)
+    const deleteBtn = isGift
+      ? `<span style="color:#94a3b8;font-size:12px;">自动赠品</span>`
+      : `<button class="btn-delete" onclick="removeItem(${i})" style="background:none;border:none;color:#ef4444;cursor:pointer;" title="${window.t ? window.t('删除') : '删除'}"><i data-lucide="trash-2" style="width:18px;height:18px;"></i></button>`;
+
+    orderBody.innerHTML += `
+      <tr${isGift ? ' style="background:#f0fdf4;"' : ''}>
+        <td>${item.sku && item.sku !== '-' ? item.sku : "-"}</td>
+        <td>${item.img ? `<img src="${item.img}">` : '<span style="color:#94a3b8;">-</span>'}</td>
+        <td class="name-cell">${badgeHtml}${item.name}${detailHtml}</td>
+        <td>${priceHtml}</td>
+        <td>${item.qty}</td>
+        <td>${isGift ? '<span style="color:#16a34a;font-weight:600;">RM 0.00</span>' : `${currency} ${rowTotal.toFixed(2)}`}</td>
+        <td>${deleteBtn}</td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("subtotal").innerText = subtotal.toFixed(2);
+  calcTotal();
+  lucide.createIcons();
+}
+
+// 初始渲染 (no promos yet); promos loaded async, will re-render when ready
+renderCartItems();
+_loadPromosForCheckout();
+
+// 登录保护：必须登录且存在 customer_id 才能结账/下单
+function requireCustomerLogin() {
+  const isLoggedIn = (localStorage.getItem('customer_isLoggedIn') === 'true' || sessionStorage.getItem('customer_isLoggedIn') === 'true');
+  const customerId = localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id');
+  if (!isLoggedIn || !customerId) {
+    alert(window.t ? window.t("请先登录后再下单") : "请先登录后再下单");
+    window.location.href = "/customer/login.html";
+    return false;
+  }
+  return true;
+}
+
+// 页面加载时就检查一次（避免用户直接输入 checkout.html 也能下单）
+document.addEventListener('DOMContentLoaded', () => {
+  requireCustomerLogin();
+});
+
+async function syncCartToDB(currentData) {
+  const customerId = localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id');
+  if (!customerId) return;
+  
+  let cartItems = {};
+  currentData.forEach(item => {
+    if (item.qty > 0 && item.sku && item.sku !== "-") {
+      cartItems[item.sku] = item.qty;
+    }
+  });
+
+  try {
+    await fetch('/api/cart', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customer_id: parseInt(customerId), items: cartItems })
+    });
+  } catch(e) {
+    console.error("同步购物车到数据库失败:", e);
+  }
+}
+
+function removeItem(index) {
+  if(confirm(window.t ? window.t("确定要删除此商品吗？") : "确定要删除此商品吗？")) {
+    data.splice(index, 1);
+    localStorage.setItem("checkoutItems", JSON.stringify(data));
+    renderCartItems();
+    // 同步更新到数据库
+    syncCartToDB(data);
+  }
+}
+
+function calcTotal(){
+  var regionSelect = document.getElementById("region");
+  var selectedOption = regionSelect.options[regionSelect.selectedIndex];
+  var region = selectedOption ? selectedOption.getAttribute("data-region") : "";
+  var ship = 0;
+
+  var isDropship = document.getElementById("isDropship") ? document.getElementById("isDropship").checked : false;
+
+  if (isDropship) {
+    ship = 0;
+  } else {
+    if(region==="west") ship=10;
+    if(region==="east") ship=15;
+    if(region==="sg") ship=35;
+  }
+
+  document.getElementById("shipping").innerText = ship;
+  document.getElementById("grand").innerText = (subtotal + ship).toFixed(2);
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  const receiptFile = document.getElementById("receiptFile");
+  if (receiptFile) {
+    receiptFile.addEventListener("change", async function(e) {
+      const file = e.target.files[0];
+      const fileNameEl = document.getElementById("receiptFileName");
+      
+      if (!file) {
+        fileNameEl.innerText = window.t ? window.t("未选择任何文件") : "未选择任何文件";
+        fileNameEl.setAttribute("data-i18n", "未选择任何文件");
+        return;
+      }
+      
+      fileNameEl.innerText = file.name;
+      fileNameEl.removeAttribute("data-i18n");
+      
+      const statusEl = document.getElementById("receiptStatus");
+      statusEl.innerText = window.t ? window.t("正在上传...") : "正在上传...";
+      statusEl.style.color = "#3b82f6";
+      
+      const submitBtn = document.getElementById("submitBtn");
+      isUploadingReceipt = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = window.t ? window.t("正在上传单据...") : "正在上传单据...";
+        submitBtn.style.opacity = "0.7";
+        submitBtn.style.cursor = "not-allowed";
+      }
+      
+      const formData = new FormData();
+      formData.append("receipt", file);
+      
+      try {
+        const res = await fetch('/api/orders/upload-receipt', {
+          method: 'POST',
+          body: formData
+        });
+        const result = await res.json();
+        
+        if (res.ok) {
+          document.getElementById("receiptUrl").value = result.receipt_url;
+          statusEl.innerText = window.t ? window.t("上传成功！") : "上传成功！";
+          statusEl.style.color = "#10b981";
+        } else {
+          statusEl.innerText = result.message || (window.t ? window.t("上传失败") : "上传失败");
+          statusEl.style.color = "#ef4444";
+        }
+      } catch (err) {
+        console.error("Error uploading receipt:", err);
+        statusEl.innerText = window.t ? window.t("上传出错，请稍后重试") : "上传出错，请稍后重试";
+        statusEl.style.color = "#ef4444";
+      } finally {
+        isUploadingReceipt = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = window.t ? window.t("提交订单") : "提交订单";
+          submitBtn.style.opacity = "1";
+          submitBtn.style.cursor = "pointer";
+        }
+      }
+    });
+  }
+});
+
+let customerAddresses = [];
+
+document.addEventListener("DOMContentLoaded", function() {
+  const customerId = localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id');
+  if(customerId) {
+    fetch(`/api/customers/${customerId}/addresses`)
+      .then(res => res.json())
+      .then(data => {
+        customerAddresses = data;
+        const select = document.getElementById("addressSelect");
+        data.forEach((addr, index) => {
+          const option = document.createElement("option");
+          option.value = index;
+          option.textContent = `${addr.name} - ${addr.address}`;
+          select.appendChild(option);
+        });
+      })
+      .catch(err => console.error("Error loading addresses:", err));
+  }
+});
+
+function loadAddress(){
+  const select = document.getElementById("addressSelect");
+  const index = select.value;
+  if (index === "") {
+    if (document.getElementById("rcvName")) document.getElementById("rcvName").value = "";
+    if (document.getElementById("rcvPhone")) document.getElementById("rcvPhone").value = "";
+    if (document.getElementById("street")) document.getElementById("street").value = "";
+    if (document.getElementById("city")) document.getElementById("city").value = "";
+    if (document.getElementById("postcode")) document.getElementById("postcode").value = "";
+    if (document.getElementById("region")) document.getElementById("region").value = "";
+    calcTotal();
+    return;
+  }
+  
+  const addr = customerAddresses[index];
+  if (addr) {
+    if (document.getElementById("rcvName")) document.getElementById("rcvName").value = addr.name || "";
+    if (document.getElementById("rcvPhone")) document.getElementById("rcvPhone").value = addr.phone || "";
+    if (document.getElementById("street")) document.getElementById("street").value = addr.address || "";
+    if (document.getElementById("city")) document.getElementById("city").value = addr.city || "";
+    if (document.getElementById("postcode")) document.getElementById("postcode").value = addr.postcode || "";
+    if (document.getElementById("region")) document.getElementById("region").value = addr.region || "";
+    calcTotal();
+  }
+}
+
+function getCurrentDateTime(){
+		  let d = new Date();
+
+		  let year = d.getFullYear();
+		  let month = String(d.getMonth()+1).padStart(2,'0');
+		  let day = String(d.getDate()).padStart(2,'0');
+
+		  let hour = String(d.getHours()).padStart(2,'0');
+		  let min = String(d.getMinutes()).padStart(2,'0');
+		  let sec = String(d.getSeconds()).padStart(2,'0');
+
+		  return `${year}-${month}-${day} ${hour}:${min}:${sec}`;
+}
+
+function submitOrder(){
+    if (!requireCustomerLogin()) return;
+	if (isSubmittingOrder) {
+	  return;
+	}
+	if (isUploadingReceipt) {
+	  alert(window.t ? window.t("单据正在上传中，请稍候再提交") : "单据正在上传中，请稍候再提交");
+	  return;
+	}
+
+	if (isUploadingAWB) {
+	  alert(window.t ? window.t("面单正在上传中，请稍候再提交") : "面单正在上传中，请稍候再提交");
+	  return;
+	}
+
+	if (data.length === 0) {
+	  alert(window.t ? window.t("购物车为空，无法提交订单") : "购物车为空，无法提交订单");
+	  return;
+	}
+
+	let rcvName = document.getElementById("rcvName") ? document.getElementById("rcvName").value : "";
+	let rcvPhone = document.getElementById("rcvPhone") ? document.getElementById("rcvPhone").value : "";
+	let street = document.getElementById("street") ? document.getElementById("street").value : "";
+	let city = document.getElementById("city") ? document.getElementById("city").value : "";
+	let postcode = document.getElementById("postcode") ? document.getElementById("postcode").value : "";
+	let state = document.getElementById("region") ? document.getElementById("region").value : "";
+	let remarks = document.getElementById("remarks") ? document.getElementById("remarks").value : "";
+
+	let isDropship = document.getElementById("isDropship") ? document.getElementById("isDropship").checked : false;
+
+	if (isDropship) {
+		rcvName = rcvName || "-";
+		rcvPhone = rcvPhone || "-";
+		street = street || "-";
+		city = city || "-";
+		postcode = postcode || "-";
+		state = state || "-";
+	} else {
+		if(!rcvName || !rcvPhone || !street || !city || !postcode || !state){
+			alert(window.t ? window.t("请填写完整的必填项") : "请填写完整的必填项");
+			return;
+		}
+	}
+
+	let addressStr = street + ", " + city + ", " + postcode + ", " + state;
+	let shippingFee = Number(document.getElementById("shipping").innerText);
+	let receiptUrl = document.getElementById("receiptUrl") ? document.getElementById("receiptUrl").value : "";
+	let dropshipOrderId = document.getElementById("dropshipOrderId") ? document.getElementById("dropshipOrderId").value.trim() : "";
+	let awbUrl = document.getElementById("awbUrl") ? document.getElementById("awbUrl").value : "";
+
+	let newOrder = {
+	  createdAt: new Date().toISOString(),
+	  
+	  date: getCurrentDateTime(),
+
+	  total: Number(document.getElementById("grand").innerText),
+	  status: receiptUrl ? "verifying" : "pending",
+	  ref: "-",
+
+	  customer:{
+		name: rcvName,
+		phone: rcvPhone
+	  },
+
+	  address: addressStr,   
+	  shipping: shippingFee,
+	  notes: remarks, 
+	  receipt_url: receiptUrl,
+	  is_dropship: isDropship,
+	  dropship_order_id: isDropship ? dropshipOrderId : "",
+	  airway_bill_url: isDropship ? awbUrl : "",
+
+	  items: data.map(item=>({
+		name: item.name,
+		qty: item.qty,
+		price: item.price,
+		img: item.img,
+		sku: item.sku || "-"
+	  })),
+	  customer_id: localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id') || null
+	};
+
+  isSubmittingOrder = true;
+  setSubmitButtonState(true, window.t ? window.t("提交中...") : "提交中...");
+
+  if (document.getElementById("saveAddr") && document.getElementById("saveAddr").checked && newOrder.customer_id && !isDropship) {
+    fetch(`/api/customers/${newOrder.customer_id}/addresses`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: rcvName,
+        phone: rcvPhone,
+        address: street,
+        city: city,
+        postcode: postcode,
+        region: state,
+        is_default: false
+      })
+    }).catch(err => console.error('Error saving address:', err));
+  }
+
+  fetch('/api/orders', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(newOrder)
+  })
+  .then(async response => {
+    const res = await response.json();
+    if (!response.ok) {
+      throw new Error(res.message || (window.t ? window.t("提交订单失败，请稍后重试") : "提交订单失败，请稍后重试"));
+    }
+    return res;
+  })
+  .then(res => {
+    // ✅ 弹窗
+    document.getElementById("modal").style.display="flex";
+    document.getElementById("orderId").innerText = (window.t ? window.t("订单已完成") : "订单已完成") + " " + res.id;
+
+    // 清空 cart
+    localStorage.removeItem("checkoutItems");
+    data = [];
+    renderCartItems();
+  })
+  .catch(err => {
+    console.error('Error submitting order:', err);
+    alert(err.message);
+  })
+  .finally(() => {
+    isSubmittingOrder = false;
+    setSubmitButtonState(false, window.t ? window.t("提交订单") : "提交订单");
+  });
+}
+
+function closeModal(){
+  document.getElementById("modal").style.display="none";
+  window.location.replace("order.html");
+}
+
+// 处理浏览器后退/前进缓存 (bfcache)
+window.addEventListener('pageshow', function(event) {
+  if (event.persisted) {
+    window.location.reload();
+  }
+});
+
+lucide.createIcons();
+</script>
+
+</body>
+</html>

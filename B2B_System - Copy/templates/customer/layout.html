@@ -1,0 +1,537 @@
+<!-- templates/customer/layout.html -->
+<style>
+body {
+  margin: 0;
+  font-family: "Segoe UI", sans-serif;
+  background: #f4f6fb;
+  display: flex; 
+  height: 100vh;
+}
+
+.sidebar {
+  width: 220px;
+  height: 100vh;    
+  position: fixed; 
+  left: 0;
+  top: 0;
+  background: #fff;
+  border-right: 1px solid #e5e7eb;
+  padding: 10px;
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  z-index: 100;
+}
+
+.sidebar h2 {
+  font-size: 18px;
+  color: #3b82f6;
+  padding: 0px 8px;
+}
+
+.sidebar a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #333;
+  text-decoration: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.sidebar a:hover,
+.sidebar a.active {
+  background: #f1f5f9;
+}
+
+.sidebar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* 如果是 order.html 或 checkout.html 那样的无 border-bottom 的旧样式，可以通过这里统一 */
+
+.toggle-btn {
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.sidebar svg {
+  width: 14px;
+  height: 14px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.divider {
+  margin-top: auto;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 10px;
+}
+
+.logout {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #333;
+  margin-top: 0;
+}
+
+.logout:hover {
+  background: #f1f5f9;
+}
+
+.sidebar.collapsed {
+  width: 70px;
+  padding: 20px 10px;
+}
+
+.sidebar.collapsed h2,
+.sidebar.collapsed span {
+  display: none;
+}
+
+.sidebar.collapsed .sidebar-top {
+  justify-content: center;
+}
+
+.sidebar.collapsed a,
+.sidebar.collapsed .logout {
+  justify-content: center;
+}
+
+.sidebar.collapsed i {
+  width: 20px;
+  height: 20px;
+}
+
+.sidebar a,
+.logout {
+  white-space: nowrap;
+}
+
+/* 这里将原来的 .main 或 .container 统一一下 */
+.layout-main {
+  margin-left: 240px;  
+  flex: 1;
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  transition: all 0.3s ease; 
+  overflow-y: hidden; /* 防止出现双滚动条，内部容器滚动 */
+  box-sizing: border-box;
+}
+
+.layout-main.expanded {
+  margin-left: 95px;
+}
+
+/* 全局顶部导航栏样式 */
+.layout-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  z-index: 10;
+}
+
+.layout-header-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.layout-header-title {
+  color: #3b82f6;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.layout-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 保证主内容区域自适应 */
+.layout-content-wrapper {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 移动端汉堡按钮 */
+.mobile-menu-btn {
+  display: none;
+  font-size: 22px;
+  cursor: pointer;
+  color: #3b82f6;
+  padding: 4px 8px;
+  border-radius: 6px;
+  line-height: 1;
+}
+.mobile-menu-btn:hover {
+  background: #f1f5f9;
+}
+
+/* 移动端响应式 */
+@media (max-width: 768px) {
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: 1000;
+  }
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .layout-main {
+    margin-left: 0 !important;
+  }
+  .sidebar-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0,0,0,0.5);
+    z-index: 999;
+    display: none;
+  }
+  .sidebar-overlay.active {
+    display: block;
+  }
+  .layout-header {
+    padding: 10px 15px;
+  }
+  .layout-header-title {
+    font-size: 18px;
+  }
+  .mobile-menu-btn {
+    display: block;
+  }
+  .layout-content-wrapper {
+    padding: 10px;
+  }
+}
+
+/* 确认模态框样式 (SaaS风格) */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.confirm-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.confirm-modal {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 90%;
+  max-width: 400px;
+  padding: 24px;
+  transform: scale(0.95) translateY(10px);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.confirm-overlay.active .confirm-modal {
+  transform: scale(1) translateY(0);
+}
+
+.confirm-modal-icon {
+  width: 48px;
+  height: 48px;
+  background: #fee2e2;
+  color: #ef4444;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.confirm-modal-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.confirm-modal-content h3 {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.confirm-modal-content p {
+  margin: 0 0 24px 0;
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.confirm-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.confirm-modal-actions button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.confirm-modal-actions .btn-cancel {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.confirm-modal-actions .btn-cancel:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.confirm-modal-actions .btn-confirm {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.confirm-modal-actions .btn-confirm:hover {
+  background: #dc2626;
+}
+
+</style>
+
+<div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+<div class="sidebar" id="layout-sidebar">
+  <div class="sidebar-top">
+    <h2 data-i18n="B2B 平台">B2B 平台</h2>
+    <div class="toggle-btn" onclick="toggleSidebar()">☰</div>
+  </div>
+
+  <div class="menu">
+    <a href="product.html" id="nav-product">
+      <i data-lucide="box"></i>
+      <span data-i18n="产品">产品</span>
+    </a>
+
+    <a href="order.html" id="nav-order">
+      <i data-lucide="clipboard-list"></i>
+      <span data-i18n="订单">订单</span>
+    </a>
+
+    <a href="product.html?view=wishlist" id="nav-wishlist">
+      <i data-lucide="heart"></i>
+      <span data-i18n="收藏夹">收藏夹</span>
+    </a>
+
+    <a href="profile.html" id="nav-profile">
+      <i data-lucide="settings"></i>
+      <span data-i18n="账号资料">账号资料</span>
+    </a>
+  </div>
+
+  <div class="divider"></div>
+  <div class="logout" onclick="logout()">
+    <i data-lucide="log-out"></i>
+    <span data-i18n="退出登录">退出登录</span>
+  </div>
+</div>
+
+<!-- 全局顶部导航栏 (默认隐藏，待内容页将其放入 .layout-main 的最上方) -->
+<template id="layout-header-template">
+  <div class="layout-header" id="global-header">
+    <div class="layout-header-left">
+      <!-- 移动端汉堡菜单按钮 -->
+      <div class="mobile-menu-btn" onclick="toggleSidebar()">☰</div>
+      <!-- 页面标题，可以在子页面通过 JS 修改 -->
+      <h1 class="layout-header-title" id="global-header-title">/ 标题</h1>
+    </div>
+    <div class="layout-header-right" id="global-header-right">
+      <!-- 语言切换按钮 -->
+      <button id="lang-toggle-btn" onclick="if(window.switchLanguage) window.switchLanguage(window.currentLang === 'zh' ? 'en' : 'zh')" style="background:none; border:1px solid #cbd5e1; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:14px; font-weight:bold; color:#3b82f6; margin-right:10px;">
+        <span id="lang-toggle-text">EN</span>
+      </button>
+      <!-- 子页面特有的按钮或过滤器会被注入这里 -->
+    </div>
+  </div>
+</template>
+
+<!-- 退出确认模态框 -->
+<div class="confirm-overlay" id="logout-confirm-overlay" onclick="closeLogoutModal(event)">
+  <div class="confirm-modal" onclick="event.stopPropagation()">
+    <div class="confirm-modal-icon">
+      <i data-lucide="log-out"></i>
+    </div>
+    <div class="confirm-modal-content">
+      <h3 data-i18n="确认退出">确认退出</h3>
+      <p data-i18n="您确定要退出登录吗？退出后您需要重新登录才能访问平台。">您确定要退出登录吗？退出后您需要重新登录才能访问平台。</p>
+    </div>
+    <div class="confirm-modal-actions">
+      <button class="btn-cancel" onclick="closeLogoutModal()" data-i18n="取消">取消</button>
+      <button class="btn-confirm" onclick="executeLogout()" data-i18n="退出登录">确认退出</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleSidebar(){
+  const isMobile = window.innerWidth <= 768;
+  const sidebar = document.getElementById("layout-sidebar") || document.querySelector(".sidebar");
+  const overlay = document.getElementById("sidebar-overlay");
+  const main = document.querySelector(".layout-main");
+
+  if(isMobile) {
+    if(sidebar) sidebar.classList.toggle("mobile-open");
+    if(overlay) overlay.classList.toggle("active");
+  } else {
+    if(sidebar) sidebar.classList.toggle("collapsed");
+    if(main) main.classList.toggle("expanded");
+  }
+}
+
+function logout(){
+  const overlay = document.getElementById('logout-confirm-overlay');
+  if (overlay) {
+    overlay.classList.add('active');
+  }
+}
+
+function closeLogoutModal(e) {
+  const overlay = document.getElementById('logout-confirm-overlay');
+  if (overlay) {
+    overlay.classList.remove('active');
+  }
+}
+
+// 全局 ESC 键监听
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    // 1. Checkout modal
+    const checkoutModal = document.getElementById("modal");
+    if (checkoutModal && checkoutModal.style.display === "flex") {
+      if (typeof closeModal === 'function') closeModal();
+      return;
+    }
+
+    // 2. Product image modal
+    const imageModal = document.getElementById("imageModal");
+    if (imageModal && imageModal.style.display === "flex") {
+      if (typeof closeImageModal === 'function') closeImageModal();
+      return;
+    }
+
+    // 3. Profile Address Form Modal
+    const addressFormModal = document.getElementById('addressFormModal');
+    if (addressFormModal && addressFormModal.classList.contains('active')) {
+      if (typeof closeAddressForm === 'function') closeAddressForm();
+      return;
+    }
+
+    // 4. Profile Address Book Modal
+    const addressBookModal = document.getElementById('addressBookModal');
+    if (addressBookModal && addressBookModal.classList.contains('active')) {
+      if (typeof closeAddressBook === 'function') closeAddressBook();
+      return;
+    }
+
+    // 5. Logout confirm modal
+    const logoutOverlay = document.getElementById('logout-confirm-overlay');
+    if (logoutOverlay && logoutOverlay.classList.contains('active')) {
+      if (typeof closeLogoutModal === 'function') closeLogoutModal();
+      return;
+    }
+
+    // 6. Mobile sidebar
+    const sidebar = document.getElementById("layout-sidebar") || document.querySelector(".sidebar");
+    const sidebarOverlay = document.getElementById("sidebar-overlay");
+    if (sidebar && sidebar.classList.contains("mobile-open")) {
+      sidebar.classList.remove("mobile-open");
+      if (sidebarOverlay) sidebarOverlay.classList.remove("active");
+      return;
+    }
+  }
+});
+
+function executeLogout() {
+  localStorage.removeItem('customer_isLoggedIn');
+  localStorage.removeItem('customer_username');
+  localStorage.removeItem('customer_id');
+  localStorage.removeItem('customer_info');
+  sessionStorage.removeItem('customer_isLoggedIn');
+  sessionStorage.removeItem('customer_username');
+  sessionStorage.removeItem('customer_id');
+  sessionStorage.removeItem('customer_info');
+  localStorage.removeItem('checkoutItems');
+  window.location.href = "/customer/login.html";
+}
+
+// 自动高亮当前菜单
+function highlightCurrentNav() {
+  const path = window.location.pathname;
+  const search = window.location.search;
+  
+  // 先移除所有 active
+  document.querySelectorAll('.sidebar .menu a').forEach(a => a.classList.remove('active'));
+
+  if (path.includes('product.html') && search.includes('view=wishlist')) {
+    const el = document.getElementById('nav-wishlist');
+    if(el) el.classList.add('active');
+  } else if (path.includes('product.html')) {
+    const el = document.getElementById('nav-product');
+    if(el) el.classList.add('active');
+  } else if (path.includes('order.html') || path.includes('invoice.html')) {
+    const el = document.getElementById('nav-order');
+    if(el) el.classList.add('active');
+  } else if (path.includes('profile.html')) {
+    const el = document.getElementById('nav-profile');
+    if(el) el.classList.add('active');
+  }
+}
+
+// 初始化图标和高亮
+if(typeof lucide !== 'undefined') {
+  lucide.createIcons();
+}
+highlightCurrentNav();
+</script>

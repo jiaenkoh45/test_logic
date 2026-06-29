@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 客户对账单</title>
+    <style>
+        :root {
+            --bg-body: #f4f6fb;
+            --bg-card: #ffffff;
+            --color-primary: #4f46e5;
+            --color-success: #10b981;
+            --color-danger: #ef4444;
+            --text-primary: #111827;
+            --text-secondary: #4b5563;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-body);
+            padding: 20px;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+
+        /* A4 纸张模拟（与 templates/customer/invoice.html 保持一致的打印体验） */
+        .paper {
+            width: 210mm;
+            min-height: 297mm;
+            /* 预览时也固定为 A4 高度，方便看到“底部贴底”的效果 */
+            height: 297mm;
+            margin: 0 auto 30px auto;
+            padding: 10mm 10mm 18mm 10mm;
+            box-sizing: border-box;
+            background: #ffffff;
+            box-shadow: var(--shadow-md);
+            position: relative;
+            /* 让底部区块可以“贴底”显示（参考你给的截图：底部固定） */
+            display: flex;
+            flex-direction: column;
+            page-break-after: always;
+        }
+        .paper:last-child { page-break-after: auto; }
+
+        .statement-content {
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+
+        .toolbar {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 999;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn {
+            background: var(--color-primary);
+            color: #fff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: var(--shadow-sm);
+        }
+        .btn.secondary { background: var(--text-muted); }
+        .btn:hover { opacity: 0.92; }
+
+        .company-header {
+            text-align: center;
+            margin-bottom: 16px;
+            color: #000;
+        }
+        .company-header h2 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .company-header .meta {
+            font-size: 12px;
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+
+        /* 顶部双栏：左侧 Customer，右侧 Statement of Account（参考你给的截图样式） */
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 12px;
+            margin-bottom: 10px;
+            color: #000;
+        }
+        .customer-block {
+            flex: 1;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .customer-block .label {
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+        .customer-block .name {
+            font-weight: 900;
+            font-size: 16px;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+        .customer-block .addr {
+            text-transform: uppercase;
+        }
+        .customer-block .tel {
+            margin-top: 10px;
+        }
+
+        .statement-box {
+            width: 360px;
+            border: 1px solid #000;
+            background: #fff;
+            align-self: flex-start;
+        }
+        .statement-box .title {
+            text-align: center;
+            font-size: 22px;
+            font-weight: 500;
+            padding: 10px 10px;
+            border-bottom: 1px solid #000;
+        }
+        .statement-box .body {
+            padding: 10px 14px;
+            font-size: 13px;
+        }
+        .statement-box .meta-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 2px 0;
+            font-size: 12px;
+        }
+        .statement-box .meta-row .left { white-space: nowrap; font-weight: 700; }
+        .statement-box .meta-row .right { text-align: right; flex: 1; }
+        .statement-box .meta-divider {
+            border-top: 1px solid #000;
+            margin: 8px 0;
+        }
+        .statement-box .row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 2px 0;
+        }
+        .statement-box .row .left { white-space: nowrap; }
+        .statement-box .row .right { text-align: right; min-width: 120px; }
+        .statement-box .closing {
+            border-top: 2px solid #000;
+            margin-top: 8px;
+            padding-top: 8px;
+        }
+        .kv-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .kv-table td {
+            padding: 2px 0;
+            border: none;
+            vertical-align: top;
+        }
+        .kv-table td:first-child {
+            width: 120px;
+            color: #000;
+            font-weight: 700;
+        }
+
+        .section-title {
+            margin-top: 14px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #000;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+        }
+        .table th {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 2px solid #000;
+            border-top: 1px solid #000;
+            font-size: 12px;
+            color: #000;
+            font-weight: 800;
+        }
+        .table td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 12px;
+            color: #000;
+        }
+        .table tr:last-child td { border-bottom: 1px solid #000; }
+
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .muted { color: var(--text-muted); }
+        .row-bf td { font-style: italic; }
+
+        .summary-grid {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 10px;
+        }
+        .summary-grid .box {
+            width: 49%;
+        }
+        .mini-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+        .mini-table td {
+            padding: 4px 0;
+            border: none;
+            color: #000;
+        }
+        .mini-table td:first-child { font-weight: 800; }
+        .mini-table td:last-child { text-align: right; }
+
+        .ageing-table th, .ageing-table td { text-align: right; }
+        .ageing-table th:first-child, .ageing-table td:first-child { text-align: left; }
+
+        /* 底部区域：参考你提供的 PDF 样式（RINGGIT 行 + 横向账龄表 + 备注/银行信息） */
+        .footer-block {
+            margin-top: 18px;
+            color: #000;
+            font-size: 12px;
+            /* 关键：把 footer 推到纸张底部（内容不足时贴底） */
+            margin-top: auto;
+        }
+        .ringgit-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            border-top: 2px solid #000;
+            padding-top: 8px;
+            margin-top: 10px;
+            font-weight: 700;
+        }
+        .ageing-grid-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            table-layout: fixed;
+        }
+        .ageing-grid-table th,
+        .ageing-grid-table td {
+            border: 1px solid #000;
+            padding: 6px 8px;
+            font-size: 12px;
+            color: #000;
+            text-align: center;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        .ageing-grid-table th { font-weight: 800; }
+        .footer-notes {
+            margin-top: 10px;
+            line-height: 1.5;
+            font-size: 11px;
+        }
+        .footer-notes .bank-lines {
+            margin-top: 10px;
+            white-space: pre-line;
+        }
+
+        .loading, .error {
+            text-align: center;
+            padding: 50px 10px;
+        }
+
+        @media print {
+            @page { size: A4; margin: 0; }
+            body {
+                background: #fff;
+                padding: 0;
+                margin: 0;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                color: #000;
+            }
+            .paper {
+                margin: 0 !important;
+                padding: 10mm 10mm 18mm 10mm !important;
+                box-shadow: none !important;
+                border: none !important;
+                width: 210mm !important;
+                height: 297mm !important;
+                box-sizing: border-box;
+            }
+            .toolbar { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar">
+        <button class="btn secondary" onclick="if(window.opener){window.close();}else{history.back();}">返回</button>
+        <button class="btn" onclick="window.print()">打印</button>
+    </div>
+
+    <div id="pages">
+        <div class="paper">
+            <div class="loading muted">正在加载对账单...</div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const pagesEl = document.getElementById('pages');
+
+            const escapeHtml = (s) => {
+                return String(s ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            };
+
+            const fmtMoney = (n, currency) => {
+                const val = Number(n || 0);
+                const cur = currency || 'RM';
+                return `${cur} ${val.toFixed(2)}`;
+            };
+
+            // 账龄表：参考 PDF 的括号表示法（负数显示为 (123.45)）
+            const fmtMoneyParen = (n, currency) => {
+                const val = Number(n || 0);
+                if (!val) return '-';
+                const abs = Math.abs(val);
+                const str = fmtMoney(abs, currency);
+                return val < 0 ? `(${str})` : str;
+            };
+
+            // 金额英文大写（用于底部 RINGGIT MALAYSIA 行）
+            const numberToWordsEn = (num) => {
+                const ones = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+                const teens = ['TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+                const tens = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+                const scales = ['', 'THOUSAND', 'MILLION', 'BILLION'];
+
+                const chunkToWords = (n) => {
+                    let words = [];
+                    const h = Math.floor(n / 100);
+                    const r = n % 100;
+                    if (h) words.push(ones[h], 'HUNDRED');
+                    if (r) {
+                        if (r < 10) words.push(ones[r]);
+                        else if (r < 20) words.push(teens[r - 10]);
+                        else {
+                            const t = Math.floor(r / 10);
+                            const o = r % 10;
+                            words.push(tens[t]);
+                            if (o) words.push(ones[o]);
+                        }
+                    }
+                    return words.filter(Boolean).join(' ');
+                };
+
+                if (!Number.isFinite(num)) return '';
+                num = Math.floor(num);
+                if (num === 0) return 'ZERO';
+
+                let words = [];
+                let scaleIndex = 0;
+                while (num > 0 && scaleIndex < scales.length) {
+                    const chunk = num % 1000;
+                    if (chunk) {
+                        const chunkWords = chunkToWords(chunk);
+                        const scale = scales[scaleIndex];
+                        words.unshift([chunkWords, scale].filter(Boolean).join(' '));
+                    }
+                    num = Math.floor(num / 1000);
+                    scaleIndex += 1;
+                }
+                return words.join(' ').replace(/\s+/g, ' ').trim();
+            };
+
+            const formatRinggitMalaysiaLine = (amount) => {
+                const val = Number(amount || 0);
+                const abs = Math.abs(val);
+                const integerPart = Math.floor(abs);
+                const cents = Math.round((abs - integerPart) * 100);
+                const intWords = numberToWordsEn(integerPart);
+                const centWords = numberToWordsEn(cents);
+                const centsText = cents ? ` AND CENTS ${centWords}` : '';
+                return `RINGGIT MALAYSIA : ${intWords}${centsText} ONLY`;
+            };
+
+            const buildStatementUrl = (id, params) => {
+                const usp = new URLSearchParams();
+                if (params.from) usp.set('from', params.from);
+                if (params.to) usp.set('to', params.to);
+                if (params.as_of) usp.set('as_of', params.as_of);
+                const qs = usp.toString();
+                return `/api/customers/${encodeURIComponent(id)}/statement${qs ? ('?' + qs) : ''}`;
+            };
+
+            const getQuery = () => {
+                const usp = new URLSearchParams(window.location.search);
+                return {
+                    id: usp.get('id'),
+                    from: usp.get('from') || '',
+                    to: usp.get('to') || '',
+                    as_of: usp.get('as_of') || '',
+                };
+            };
+
+            const render = (payload) => {
+                const company = payload.company || {};
+                const customer = payload.customer || {};
+                const statement = payload.statement || {};
+                const totals = payload.totals || {};
+                const rows = Array.isArray(payload.rows) ? payload.rows : [];
+                const ageing = payload.ageing || {};
+
+                const currency = customer.currency || 'RM';
+
+                const companyAddress = Array.isArray(company.address_lines) ? company.address_lines.filter(Boolean).join('<br>') : '';
+                const companyMetaParts = [];
+                if (company.reg_no) companyMetaParts.push(`Reg No: ${escapeHtml(company.reg_no)}`);
+                if (company.tel) companyMetaParts.push(`Tel: ${escapeHtml(company.tel)}`);
+                if (company.email) companyMetaParts.push(`Email: ${escapeHtml(company.email)}`);
+
+                const ageingKeys = [
+                    { label: 'Current Mth', key: 'current' },
+                    { label: '1 Month', key: 'm1' },
+                    { label: '2 Months', key: 'm2' },
+                    { label: '3 Months', key: 'm3' },
+                    { label: '4 Months', key: 'm4' },
+                    { label: '5 Mths & Above', key: 'm5_plus' },
+                ];
+
+                // ---- Pagination (A4) ----
+                // 自动适应：用隐藏的 A4 页测量“可容纳的行数”，避免手动填 15/20 之类固定值。
+                // 逻辑：分别测量
+                // - 普通页（无 footer）：最多可放多少行
+                // - 最后一页（有 footer）：最多可放多少行
+                // 然后做 widow/orphan 调整，避免最后一页只剩 1-2 行。
+                const buildHeaderHtml = (pageNoText) => `
+                    <div class="statement-content">
+                        <div class="company-header">
+                            <h2>${escapeHtml(company.name || 'COMPANY')}</h2>
+                            <div class="meta">
+                                ${companyAddress ? `<div>${companyAddress}</div>` : ''}
+                                ${companyMetaParts.length ? `<div>${companyMetaParts.join(' | ')}</div>` : ''}
+                            </div>
+                        </div>
+                        <hr style="border: none; border-top: 1px solid #000; margin: 12px 0;">
+
+                        <div class="top-row">
+                            <div class="customer-block">
+                                <div class="label">Customer</div>
+                                <div class="name">${escapeHtml(customer.company_name || '')}</div>
+                                <div class="addr">
+                                    ${(Array.isArray(customer.address_lines) ? customer.address_lines : [])
+                                        .filter(Boolean)
+                                        .map(l => escapeHtml(l))
+                                        .join('<br>')}
+                                </div>
+                                <div class="tel">
+                                    ${customer.phone ? `Tel&nbsp;&nbsp;${escapeHtml(customer.phone)}` : ''}
+                                </div>
+                            </div>
+
+                            <div class="statement-box">
+                                <div class="title">Statement of Account</div>
+                                <div class="body">
+                                    <div class="meta-row">
+                                        <div class="left">Statement Date</div>
+                                        <div class="right">${escapeHtml(statement.as_of || '')}</div>
+                                    </div>
+                                    <div class="meta-row">
+                                        <div class="left">Period</div>
+                                        <div class="right">${escapeHtml(statement.period_from || '')} ${statement.period_to ? ('~ ' + escapeHtml(statement.period_to || '')) : ''}</div>
+                                    </div>
+                                    <div class="meta-row">
+                                        <div class="left">Page</div>
+                                        <div class="right">${escapeHtml(pageNoText)}</div>
+                                    </div>
+                                    <div class="meta-divider"></div>
+                                    <div class="row">
+                                        <div class="left">Total Debit (${escapeHtml(String(totals.debit_count ?? ''))})</div>
+                                        <div class="right">${escapeHtml(fmtMoney(totals.total_debit, currency))}</div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="left">Total Credit (${escapeHtml(String(totals.credit_count ?? ''))})</div>
+                                        <div class="right">${escapeHtml(fmtMoney(totals.total_credit, currency))}</div>
+                                    </div>
+                                    <div class="row closing">
+                                        <div class="left">Closing Balance</div>
+                                        <div class="right" style="font-weight:800;">${escapeHtml(fmtMoney(totals.closing_balance, currency))}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="section-title">Transactions</div>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th class="text-center" style="width: 90px;">Date</th>
+                                    <th class="text-center" style="width: 120px;">Reference</th>
+                                    <th>Description</th>
+                                    <th class="text-right" style="width: 120px;">Debit</th>
+                                    <th class="text-right" style="width: 120px;">Credit</th>
+                                    <th class="text-right" style="width: 130px;">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                `;
+
+                const renderFooterBlock = () => {
+                    return `
+                        <div class="footer-block">
+                            <div class="ringgit-row">
+                                <div>${escapeHtml(formatRinggitMalaysiaLine(totals.closing_balance || 0))}</div>
+                                <div>${escapeHtml(currency)} : ${escapeHtml(Number(totals.closing_balance || 0).toFixed(2))}</div>
+                            </div>
+
+                            <table class="ageing-grid-table">
+                                <thead>
+                                    <tr>
+                                        ${ageingKeys.map(a => `<th>${escapeHtml(a.label)}</th>`).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        ${ageingKeys.map(a => `<td>${escapeHtml(fmtMoneyParen(ageing[a.key] || 0, currency))}</td>`).join('')}
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            ${(() => {
+                                const noticeLines = Array.isArray(company.payment_notice_lines) ? company.payment_notice_lines.filter(Boolean) : [];
+                                const bankLines = Array.isArray(company.bank_lines) ? company.bank_lines.filter(Boolean) : [];
+                                if (!noticeLines.length && !bankLines.length) return '';
+                                return `
+                                    <div class="footer-notes">
+                                        ${noticeLines.length ? `<div>${noticeLines.map(l => escapeHtml(l)).join('<br>')}</div>` : ''}
+                                        ${bankLines.length ? `<div class="bank-lines">${bankLines.map(l => escapeHtml(l)).join('<br>')}</div>` : ''}
+                                    </div>
+                                `;
+                            })()}
+                        </div>
+                    `;
+                };
+
+                const renderTxnRows = (pageRows) => {
+                    if (!pageRows.length) {
+                        return `<tr><td colspan="6" class="text-center muted">No transactions</td></tr>`;
+                    }
+                    return pageRows.map(r => {
+                        const cls = r.type === 'balance_bf' ? 'row-bf' : '';
+                        const debit = Number(r.debit || 0);
+                        const credit = Number(r.credit || 0);
+                        const balance = Number(r.balance || 0);
+                        return `
+                            <tr class="${cls}">
+                                <td class="text-center">${escapeHtml((r.date || '').slice(0, 10))}</td>
+                                <td class="text-center">${escapeHtml(r.ref || '')}</td>
+                                <td>${escapeHtml(r.description || '')}</td>
+                                <td class="text-right">${debit ? escapeHtml(fmtMoney(debit, currency)) : ''}</td>
+                                <td class="text-right">${credit ? escapeHtml(fmtMoney(credit, currency)) : ''}</td>
+                                <td class="text-right">${escapeHtml(fmtMoney(balance, currency))}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                };
+
+                const measureRowsPerPage = (includeFooter) => {
+                    // Use some sample rows to estimate average row height (handle ref wrapping etc.)
+                    const sample = rows.slice(0, Math.min(rows.length, 10));
+                    const wrapper = document.createElement('div');
+                    wrapper.style.position = 'absolute';
+                    wrapper.style.left = '-99999px';
+                    wrapper.style.top = '0';
+                    wrapper.style.width = '210mm';
+                    wrapper.style.pointerEvents = 'none';
+                    wrapper.innerHTML = `
+                        <div class="paper">
+                            ${buildHeaderHtml('1 of 1')}
+                            ${includeFooter ? renderFooterBlock() : ''}
+                        </div>
+                    `;
+                    document.body.appendChild(wrapper);
+                    const paper = wrapper.querySelector('.paper');
+                    const content = wrapper.querySelector('.statement-content');
+                    const footer = wrapper.querySelector('.footer-block');
+                    const table = wrapper.querySelector('table.table');
+                    const tbody = table ? table.querySelector('tbody') : null;
+
+                    // Fill sample rows to measure average row height
+                    if (tbody) {
+                        tbody.innerHTML = sample.map(r => `
+                            <tr>
+                                <td class="text-center">${escapeHtml((r.date || '').slice(0, 10))}</td>
+                                <td class="text-center">${escapeHtml(r.ref || '')}</td>
+                                <td>${escapeHtml(r.description || '')}</td>
+                                <td class="text-right">${Number(r.debit || 0) ? escapeHtml(fmtMoney(r.debit, currency)) : ''}</td>
+                                <td class="text-right">${Number(r.credit || 0) ? escapeHtml(fmtMoney(r.credit, currency)) : ''}</td>
+                                <td class="text-right">${escapeHtml(fmtMoney(r.balance || 0, currency))}</td>
+                            </tr>
+                        `).join('') || `<tr><td colspan="6">-</td></tr>`;
+                    }
+
+                    const paperRect = paper.getBoundingClientRect();
+                    const paperStyle = getComputedStyle(paper);
+                    const padTop = parseFloat(paperStyle.paddingTop) || 0;
+                    const padBottom = parseFloat(paperStyle.paddingBottom) || 0;
+                    const innerHeight = paperRect.height - padTop - padBottom;
+                    const footerHeight = footer ? footer.getBoundingClientRect().height : 0;
+
+                    // Measure fixed part height: statement-content without tbody rows
+                    // Approach: compute fixed = content height - tbody height
+                    const contentHeight = content.getBoundingClientRect().height;
+                    const tbodyHeight = tbody ? tbody.getBoundingClientRect().height : 0;
+                    const fixedHeight = contentHeight - tbodyHeight;
+
+                    // Average row height
+                    let avgRowHeight = 22;
+                    if (tbody && sample.length > 0 && tbodyHeight > 0) {
+                        avgRowHeight = Math.max(18, tbodyHeight / sample.length);
+                    }
+
+                    const availableForRows = Math.max(0, innerHeight - footerHeight - fixedHeight);
+                    let capacity = Math.floor(availableForRows / avgRowHeight);
+                    // Safety bounds
+                    capacity = Math.max(5, Math.min(35, capacity));
+
+                    document.body.removeChild(wrapper);
+                    return capacity;
+                };
+
+                // 分页规则（修复“最后一页 footer 与明细重叠”）：
+                // - 普通页：最多 10 条
+                // - 最后一页：根据实际渲染高度测量可容纳的最大条数（包含 footer）
+                // - 为避免出现“中间插入一页只剩 1 条/2 条”，会把前面页面均分（每页不超过 10）
+                const NORMAL_MAX = 10;
+                const LAST_CAP = Math.max(3, Math.min(NORMAL_MAX, measureRowsPerPage(true)));
+
+                const N = rows.length;
+                const counts = [];
+
+                if (N <= LAST_CAP) {
+                    // 只有一页（也是最后一页）
+                    counts.push(N);
+                } else {
+                    // 计算需要多少页：前面每页 <=10，最后一页 <= LAST_CAP
+                    const P = Math.ceil((N - LAST_CAP) / NORMAL_MAX) + 1; // total pages
+                    const lastCount = N - NORMAL_MAX * (P - 1); // remainder for last page (<= LAST_CAP)
+                    const remaining = N - lastCount;            // rows for first P-1 pages
+                    const firstPages = P - 1;
+
+                    // 均分到前面页：避免出现某一页只有很少条
+                    const base = Math.floor(remaining / firstPages);
+                    const extra = remaining % firstPages;
+                    for (let i = 0; i < firstPages; i++) {
+                        counts.push(base + (i < extra ? 1 : 0));
+                    }
+                    counts.push(lastCount);
+                }
+
+                // 根据 counts 切片成 pages
+                const pages = [];
+                let cursor = 0;
+                for (const take of counts) {
+                    pages.push(rows.slice(cursor, cursor + take));
+                    cursor += take;
+                }
+                if (pages.length === 0) pages.push([]);
+
+                const totalPages = pages.length;
+
+                const pageHtml = pages.map((pageRows, idx) => {
+                    const pageNoText = `${idx + 1} of ${totalPages}`;
+
+                    return `
+                        <div class="paper">
+                            ${buildHeaderHtml(pageNoText).replace('<tbody></tbody>', `<tbody>${renderTxnRows(pageRows)}</tbody>`)}
+
+                            ${idx === totalPages - 1 ? renderFooterBlock() : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                pagesEl.innerHTML = pageHtml;
+
+                const customerName = (customer.company_name || 'Customer').toString().trim();
+                const asOf = (statement.as_of || '').toString().trim();
+                document.title = `${customerName} - Statement_${asOf || 'as_of'}`;
+            };
+
+            const load = async () => {
+                const q = getQuery();
+                if (!q.id) {
+                    pagesEl.innerHTML = `<div class="paper"><div class="error" style="color: var(--color-danger);">缺少顾客ID（参数：id）</div></div>`;
+                    return;
+                }
+
+                try {
+                    const url = buildStatementUrl(q.id, q);
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || '加载对账单失败');
+                    render(data);
+                } catch (e) {
+                    console.error(e);
+                    pagesEl.innerHTML = `<div class="paper"><div class="error" style="color: var(--color-danger);">加载失败：${escapeHtml(e.message || String(e))}</div></div>`;
+                }
+            };
+
+            load();
+        })();
+    </script>
+</body>
+</html>

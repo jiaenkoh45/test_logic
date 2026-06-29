@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 仪表盘</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- 使用自定义组件加载侧边栏 -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            
+            <!-- 使用自定义组件加载顶部导航栏 -->
+            <b2b-header title="仪表盘"></b2b-header>
+
+            <!-- 提取的 <main> 元素内容 -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <!-- 基础统计卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
+                        <div>
+                            <p class="text-sm font-medium text-gray-500 mb-1">品牌</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="totalBrands">-</h3>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
+                        <div>
+                            <p class="text-sm font-medium text-gray-500 mb-1">商品</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="totalProducts">-</h3>
+                        </div>
+                        <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
+                        <div>
+                            <p class="text-sm font-medium text-gray-500 mb-1">客户</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="totalCustomers">-</h3>
+                        </div>
+                        <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
+                        <div>
+                            <p class="text-sm font-medium text-gray-500 mb-1">上架商品</p>
+                            <h3 class="text-2xl font-bold text-gray-800" id="activeProducts">-</h3>
+                        </div>
+                        <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 订单状态统计 -->
+                <div class="mb-8">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">订单状态</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-4 text-center">
+                            <div class="text-gray-500 text-sm mb-1">新订单</div>
+                            <div class="text-xl font-bold text-gray-800" id="count-pending">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-4 text-center">
+                            <div class="text-gray-500 text-sm mb-1">待核实</div>
+                            <div class="text-xl font-bold text-gray-800" id="count-verifying">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-4 text-center">
+                            <div class="text-gray-500 text-sm mb-1">已付款</div>
+                            <div class="text-xl font-bold text-gray-800" id="count-paid">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-4 text-center">
+                            <div class="text-gray-500 text-sm mb-1">备货中</div>
+                            <div class="text-xl font-bold text-gray-800" id="count-processing">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-4 text-center">
+                            <div class="text-gray-500 text-sm mb-1">已发货</div>
+                            <div class="text-xl font-bold text-gray-800" id="count-shipped">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 最近订单表格 -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                        <h2 class="text-lg font-bold text-gray-800">最新订单</h2>
+                        <a href="/order.html" class="text-sm text-blue-600 hover:text-blue-800 font-medium">查看全部 &rarr;</a>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-500 text-sm border-b border-gray-100">
+                                    <th class="py-3 px-6 font-medium">订单号</th>
+                                    <th class="py-3 px-6 font-medium">客户</th>
+                                    <th class="py-3 px-6 font-medium">金额</th>
+                                    <th class="py-3 px-6 font-medium">状态</th>
+                                    <th class="py-3 px-6 font-medium">日期</th>
+                                    <th class="py-3 px-6 font-medium text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentOrdersTable" class="divide-y divide-gray-100">
+                                <!-- 动态渲染 -->
+                                <tr>
+                                    <td colspan="6" class="py-8 text-center text-gray-400">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        const initDashboard = () => {
+            if (!(localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'))) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            // 更新仪表盘概览数据
+            const updateDashboardStats = async () => {
+                try {
+                    const totalBrandsEl = document.getElementById('totalBrands');
+                    const totalProductsEl = document.getElementById('totalProducts');
+                    const totalCustomersEl = document.getElementById('totalCustomers');
+                    const activeProductsEl = document.getElementById('activeProducts');
+
+                    if (!totalBrandsEl && !totalProductsEl && !totalCustomersEl && !activeProductsEl) {
+                        return;
+                    }
+
+                    // 获取基础统计数据
+                    Promise.all([
+                        fetch('/api/brands').then(r => r.json()).catch(() => []),
+                        fetch('/api/products').then(r => r.json()).catch(() => ({ pagination: { total: 0 } })),
+                        fetch('/api/customers').then(r => r.json()).catch(() => []),
+                        fetch('/api/products?status=active').then(r => r.json()).catch(() => ({ pagination: { total: 0 } }))
+                    ]).then(([brands, productsData, customers, activeProductsData]) => {
+                        if (totalBrandsEl) totalBrandsEl.textContent = brands.length || 0;
+                        if (totalProductsEl) totalProductsEl.textContent = productsData.pagination?.total || 0;
+                        if (totalCustomersEl) totalCustomersEl.textContent = customers.length || 0;
+                        if (activeProductsEl) activeProductsEl.textContent = activeProductsData.pagination?.total || 0;
+                    });
+
+                    // 获取并处理订单数据
+                    const ordersRes = await fetch('/api/orders');
+                    const ordersData = await ordersRes.json();
+                    const orders = Array.isArray(ordersData) ? ordersData : (ordersData.orders || ordersData.items || ordersData.data || []);
+                    
+                    // 1. 计算订单状态统计
+                    const statusCounts = {
+                        pending: 0,
+                        verifying: 0,
+                        paid: 0,
+                        processing: 0,
+                        shipped: 0
+                    };
+                    
+                    orders.forEach(order => {
+                        if (statusCounts[order.status] !== undefined) {
+                            statusCounts[order.status]++;
+                        }
+                    });
+                    
+                    // 更新DOM
+                    Object.keys(statusCounts).forEach(status => {
+                        const el = document.getElementById(`count-${status}`);
+                        if (el) el.textContent = statusCounts[status];
+                    });
+                    
+                    // 2. 渲染最近的5个订单
+                    const recentOrdersTable = document.getElementById('recentOrdersTable');
+                    if (recentOrdersTable && orders.length > 0) {
+                        // 按创建时间降序排序
+                        const sortedOrders = [...orders].sort((a, b) => {
+                            return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+                        });
+                        
+                        // 取前5个
+                        const top5Orders = sortedOrders.slice(0, 5);
+                        
+                        const getLocalStatusBadge = (status) => {
+                            if (window.getStatusBadge) return window.getStatusBadge(status);
+                            
+                            const badges = {
+                                pending: '<span class="px-2 py-1 bg-yellow-50 text-yellow-600 rounded-md text-xs font-medium border border-yellow-100">新订单</span>',
+                                verifying: '<span class="px-2 py-1 bg-blue-50 text-blue-600 rounded-md text-xs font-medium border border-blue-100">待核实</span>',
+                                paid: '<span class="px-2 py-1 bg-indigo-50 text-indigo-600 rounded-md text-xs font-medium border border-indigo-100">已付款</span>',
+                                processing: '<span class="px-2 py-1 bg-purple-50 text-purple-600 rounded-md text-xs font-medium border border-purple-100">备货中</span>',
+                                shipped: '<span class="px-2 py-1 bg-green-50 text-green-600 rounded-md text-xs font-medium border border-green-100">已发货</span>',
+                                completed: '<span class="px-2 py-1 bg-emerald-50 text-emerald-600 rounded-md text-xs font-medium border border-emerald-100">已完成</span>',
+                                cancelled: '<span class="px-2 py-1 bg-red-50 text-red-600 rounded-md text-xs font-medium border border-red-100">已取消</span>'
+                            };
+                            return badges[status] || `<span class="px-2 py-1 bg-gray-50 text-gray-600 rounded-md text-xs font-medium border border-gray-100">${status}</span>`;
+                        };
+                        
+                        recentOrdersTable.innerHTML = top5Orders.map(order => {
+                            const badgeHtml = getLocalStatusBadge(order.status);
+                            const dateStr = order.created_at ? new Date(order.created_at).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\//g, '-') : '-';
+                            const customerName = order.customer ? order.customer.name : (order.customer_name || order.customer_id || '-');
+                            
+                            return `
+                                <tr class="hover:bg-gray-50/50 transition-colors group">
+                                    <td class="py-3 px-6 text-sm text-gray-600 font-medium">${order.id}</td>
+                                    <td class="py-3 px-6 text-sm text-gray-800">${customerName}</td>
+                                    <td class="py-3 px-6 text-sm text-gray-800 font-medium">RM ${parseFloat(order.total || order.total_amount || 0).toFixed(2)}</td>
+                                    <td class="py-3 px-6 text-sm">${badgeHtml}</td>
+                                    <td class="py-3 px-6 text-sm text-gray-500">${dateStr}</td>
+                                    <td class="py-3 px-6 text-sm text-right">
+                                        <a href="/order_detail.html?id=${order.id}" class="inline-flex items-center px-3 py-1.5 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors text-xs font-medium">查看</a>
+                                    </td>
+                                </tr>
+                            `;
+                        }).join('');
+                    } else if (recentOrdersTable) {
+                        recentOrdersTable.innerHTML = `
+                            <tr>
+                                <td colspan="6" class="py-8 text-center text-gray-400">暂无订单</td>
+                            </tr>
+                        `;
+                    }
+                    
+                } catch (error) {
+                    console.error('获取仪表盘数据失败:', error);
+                    const recentOrdersTable = document.getElementById('recentOrdersTable');
+                    if (recentOrdersTable) {
+                        recentOrdersTable.innerHTML = `
+                            <tr>
+                                <td colspan="6" class="py-8 text-center text-red-400">加载数据失败</td>
+                            </tr>
+                        `;
+                    }
+                }
+            };
+            
+            updateDashboardStats();
+        };
+
+        initDashboard();
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 订单详情</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+    <style>
+        .toast-container {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+        }
+        
+        .toast {
+            padding: 16px 32px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            animation: toastSlideDown 0.3s ease-out forwards;
+        }
+        
+        @keyframes toastSlideDown {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- Sidebar -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <b2b-header title="订单详情"></b2b-header>
+
+            <!-- Main Content Placeholder -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <div class="space-y-6">
+                    <!-- Page Header with Back Button -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
+                            <a href="/order.html" class="p-2 rounded-full hover:bg-gray-200 text-gray-600 transition-colors">
+                                <i class='bx bx-arrow-back text-xl'></i>
+                            </a>
+                            <div>
+                                <div class="flex items-center gap-3">
+                                    <h1 class="text-2xl font-bold text-gray-900" id="pageTitle">订单详情</h1>
+                                    <div id="orderStatusBadge" class="hidden"></div>
+                                    <div class="relative flex items-center gap-2">
+                                        <select id="statusSelect" class="border border-gray-300 rounded-lg text-sm px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer hover:border-blue-400 transition-colors">
+                                            <option value="pending">新订单</option>
+                                            <option value="verifying">待核实</option>
+                                            <option value="paid">已付款</option>
+                                            <option value="processing">备货中</option>
+                                            <option value="shipped">已出货</option>
+                                            <option value="completed">已完成</option>
+                                            <option value="cancelled">已取消</option>
+                                        </select>
+                                        <button id="updateStatusBtn" onclick="updateOrderStatus()" class="bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors">
+                                            更新状态
+                                        </button>
+                                    </div>
+                                </div>
+                                <p class="text-sm text-gray-500 mt-1" id="orderDateText">加载中...</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button id="printOrderBtn" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors flex items-center gap-2 hidden">
+                                <i class='bx bx-printer'></i> 打印订单
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="loadingIndicator" class="bg-white rounded-xl shadow-sm border border-gray-200 px-6 py-12 flex justify-center items-center">
+                        <div class="flex items-center justify-center gap-2 text-gray-400">
+                            <i class='bx bx-loader-alt animate-spin text-2xl text-blue-500'></i>
+                            <span class="text-lg">正在加载订单详情...</span>
+                        </div>
+                    </div>
+
+                    <div id="orderContent" class="hidden space-y-6">
+                        <!-- Order Summary Cards -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <!-- Customer Info -->
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center gap-2 mb-4 text-gray-900 font-semibold">
+                                    <i class='bx bx-user text-blue-500 text-xl'></i>
+                                    <h3>客户信息</h3>
+                                </div>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex justify-between items-center gap-3">
+                                        <span class="text-gray-500">客户名称:</span>
+                                        <a
+                                            href="#"
+                                            id="customerDetailLink"
+                                            class="font-medium text-blue-600 hover:text-blue-800 hover:underline transition-colors pointer-events-none"
+                                            aria-disabled="true"
+                                        >
+                                            <span id="customerName">-</span>
+                                        </a>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">联系电话:</span>
+                                        <span class="font-medium text-gray-900" id="customerPhone">-</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">电子邮箱:</span>
+                                        <span class="font-medium text-gray-900" id="customerEmail">-</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Order Info -->
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center gap-2 mb-4 text-gray-900 font-semibold">
+                                    <i class='bx bx-receipt text-blue-500 text-xl'></i>
+                                    <h3>订单信息</h3>
+                                    <span id="dropshipBadge" class="hidden ml-2 px-2 py-0.5 text-xs font-semibold bg-purple-100 text-purple-700 rounded border border-purple-200">Dropship</span>
+                                </div>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">订单编号:</span>
+                                        <span class="font-medium text-gray-900" id="orderIdText">-</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">创建时间:</span>
+                                        <span class="font-medium text-gray-900" id="createdAtText">-</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">支付方式:</span>
+                                        <span class="font-medium text-gray-900" id="paymentMethodText">-</span>
+                                    </div>
+                                    <div class="flex justify-between hidden mt-3 pt-3 border-t border-gray-100" id="dropshipIdContainer">
+                                        <span class="text-gray-500">Shopee/Lazada ID:</span>
+                                        <span class="font-medium text-purple-700" id="dropshipIdText">-</span>
+                                    </div>
+                                    <div class="flex justify-between hidden mt-1" id="airwayBillContainer">
+                                        <span class="text-gray-500">Airway Bill:</span>
+                                        <a href="#" id="airwayBillLink" target="_blank" class="font-medium text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                            <i class='bx bx-download text-lg'></i> 下载面单
+                                        </a>
+                                    </div>
+                                    <div class="flex justify-between" id="receiptContainer" style="display: none;">
+                                        <span class="text-gray-500">付款单据:</span>
+                                        <a href="#" id="receiptLink" target="_blank" class="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1">
+                                            <i class='bx bx-file'></i> 查看单据
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Shipping Info -->
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center gap-2 mb-4 text-gray-900 font-semibold">
+                                    <i class='bx bx-map text-blue-500 text-xl'></i>
+                                    <h3>配送信息</h3>
+                                </div>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">收货人:</span>
+                                        <span class="font-medium text-gray-900" id="shippingName">-</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">联系电话:</span>
+                                        <span class="font-medium text-gray-900" id="shippingPhone">-</span>
+                                    </div>
+                                    <div class="flex flex-col gap-1 mt-2">
+                                        <span class="text-gray-500">配送地址:</span>
+                                        <span class="font-medium text-gray-900 leading-relaxed" id="shippingAddress">-</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Logistics Tracking Card -->
+                            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                                <div class="flex items-center justify-between mb-4">
+                                    <div class="flex items-center gap-2 text-gray-900 font-semibold">
+                                        <i class='bx bx-package text-blue-500 text-xl'></i>
+                                        <h3>物流追踪</h3>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <select id="deliveryMethodSelect" class="text-xs font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 px-2 py-1 rounded transition-colors">
+                                            <option value="shipping">快递</option>
+                                            <option value="pickup">自取</option>
+                                        </select>
+                                        <button id="editTrackingBtn" class="text-xs font-medium text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded transition-colors flex items-center gap-1">
+                                            <i class='bx bx-plus'></i> 添加物流
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div id="pickupHint" class="hidden py-4 flex flex-col items-center justify-center text-center">
+                                    <div class="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center mb-2">
+                                        <i class='bx bx-store text-xl text-gray-500'></i>
+                                    </div>
+                                    <p class="text-sm text-gray-600 font-medium">自取</p>
+                                    <p class="text-xs text-gray-500 mt-1">此订单不需要物流信息</p>
+                                </div>
+
+                                <div id="trackingDisplay" class="hidden space-y-3 text-sm">
+                                    <div id="trackingList" class="space-y-2"></div>
+                                </div>
+                                
+                                <!-- Empty State -->
+                                <div id="trackingEmpty" class="py-4 flex flex-col items-center justify-center text-center">
+                                    <div class="w-10 h-10 bg-gray-50 rounded-full flex items-center justify-center mb-2">
+                                        <i class='bx bx-time text-xl text-gray-400'></i>
+                                    </div>
+                                    <p class="text-sm text-gray-500">暂无物流信息</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Order Items List -->
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                                    <h3 class="font-semibold text-gray-900">商品明细</h3>
+                                    <div class="flex items-center gap-2">
+                                        <button id="editOrderBtn" onclick="toggleEditMode()" class="text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 px-4 py-2 rounded-lg transition-colors flex items-center gap-1">
+                                            <i class='bx bx-edit' id="editBtnIcon"></i> <span id="editBtnText">编辑订单</span>
+                                        </button>
+                                        <button id="addOrderItemBtn" onclick="openAddItemModal()" class="text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 px-4 py-2 rounded-lg transition-colors flex items-center gap-1 hidden">
+                                            <i class='bx bx-plus'></i> 添加商品
+                                        </button>
+                                        <button id="saveOrderChangesBtn" onclick="saveOrderDetails()" class="text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg transition-colors flex items-center gap-1 hidden">
+                                            <i class='bx bx-save'></i> 保存修改
+                                        </button>
+                                    </div>
+                                </div>
+                            
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-white border-b border-gray-200 text-sm text-gray-500">
+                                        <th class="px-6 py-3 font-medium w-32">SKU</th>
+                                        <th class="px-6 py-3 font-medium">商品名称</th>
+                                        <th class="px-6 py-3 font-medium text-center">单价</th>
+                                        <th class="px-6 py-3 font-medium text-center">数量</th>
+                                        <th class="px-6 py-3 font-medium text-right">小计</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody id="orderItemsContainer" class="text-sm">
+                                        <!-- Items will be rendered here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- Order Total -->
+                            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end">
+                                <div class="w-64 space-y-3">
+                                    <div class="flex justify-between text-sm text-gray-600">
+                                        <span>商品总计:</span>
+                                        <span id="subtotalAmount">-</span>
+                                    </div>
+                                    <div class="flex justify-between text-sm text-gray-600 items-center">
+                                        <span>加价%:</span>
+                                        <div class="flex items-center">
+                                            <span id="markupPercentText" class="w-20 text-right">0.00%</span>
+                                            <input type="number" id="markupPercentInput" value="0.00" min="0" step="0.01" class="w-20 text-right border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500 hidden" onchange="recalculateTotals()">
+                                            <span class="ml-1 text-gray-500 hidden" id="markupPercentSuffix">%</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-between text-sm text-gray-600">
+                                        <span>总%费用:</span>
+                                        <span id="markupAmount">RM 0.00</span>
+                                    </div>
+                                    <div class="flex justify-between text-sm text-gray-600 items-center">
+                                        <span>运费:</span>
+                                        <div class="flex items-center">
+                                            <span class="mr-1">RM</span>
+                                            <span id="shippingFeeText" class="w-20 text-right">0.00</span>
+                                            <input type="number" id="shippingFeeInput" value="0.00" min="0" step="0.01" class="w-20 text-right border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500 hidden" onchange="recalculateTotals()">
+                                        </div>
+                                    </div>
+                                    <div class="pt-3 border-t border-gray-200 flex justify-between items-center">
+                                        <span class="font-semibold text-gray-900">应付总额:</span>
+                                        <span class="text-xl font-bold text-green-500" id="totalAmount">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <div id="toastContainer" class="toast-container"></div>
+    
+    <!-- Tracking Modal -->
+    <div id="trackingModal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] hidden flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-gray-900">填写物流信息</h3>
+                <button type="button" class="text-gray-400 hover:text-gray-600 transition-colors" onclick="closeTrackingModal()">
+                    <i class='bx bx-x text-2xl'></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto">
+                <form id="trackingForm" class="space-y-5">
+                    <div>
+                        <label for="courierSelect" class="block text-sm font-medium text-gray-700 mb-1">物流公司</label>
+                        <select id="courierSelect" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                            <option value="">请选择物流公司...</option>
+                            <option value="J&T Express">J&T Express</option>
+                            <option value="PosLaju">PosLaju</option>
+                            <option value="NinjaVan">NinjaVan</option>
+                            <option value="Shopee Xpress">Shopee Xpress</option>
+                            <option value="GDEX">GDEX</option>
+                            <option value="DHL">DHL</option>
+                            <option value="City-Link">City-Link</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="trackingNumberInput" class="block text-sm font-medium text-gray-700 mb-1">运单编号</label>
+                        <input type="text" id="trackingNumberInput" placeholder="请输入物流单号" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+                </form>
+            </div>
+            
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+                <button type="button" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors" onclick="closeTrackingModal()">取消</button>
+                <button type="button" id="saveTrackingBtn" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors" onclick="saveTrackingInfo()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="addItemModal" class="fixed inset-0 bg-black bg-opacity-50 z-[100] hidden flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-gray-900">添加商品</h3>
+                <button type="button" class="text-gray-400 hover:text-gray-600 transition-colors" onclick="closeAddItemModal()">
+                    <i class='bx bx-x text-2xl'></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">搜索商品（SKU / 名称）</label>
+                    <input type="text" id="addItemSearchInput" placeholder="请输入 SKU 或 商品名称" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    <div id="addItemSearchResults" class="mt-2 border border-gray-200 rounded-lg overflow-hidden hidden"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">数量</label>
+                        <input type="number" id="addItemQtyInput" value="1" min="1" class="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">已选商品</label>
+                        <div id="addItemSelectedInfo" class="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm text-gray-600 bg-gray-50">
+                            -
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+                <button type="button" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors" onclick="closeAddItemModal()">取消</button>
+                <button type="button" id="confirmAddItemBtn" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors" onclick="confirmAddItem()">加入订单</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="receiptPreviewModal" class="fixed inset-0 bg-black/90 z-[110] hidden flex flex-col items-center justify-center p-4">
+        <button type="button" class="absolute top-6 right-6 w-10 h-10 bg-black/50 hover:bg-black/80 text-white rounded-full flex items-center justify-center transition-all z-20" onclick="closeReceiptModal()" title="关闭预览">
+            <i class='bx bx-x text-3xl'></i>
+        </button>
+        <div class="absolute inset-0 z-0" onclick="closeReceiptModal()"></div>
+        <div class="relative z-10 flex flex-col items-center justify-center w-full max-w-3xl gap-4">
+            <img id="receiptPreviewImage" src="" alt="汇款单据" class="w-full max-h-[calc(100vh-120px)] object-contain shadow-2xl rounded-xl bg-gray-900/50 hidden">
+            <iframe id="receiptPreviewPdf" src="" class="w-full h-[calc(100vh-120px)] shadow-2xl rounded-xl bg-white hidden" title="汇款单据 PDF"></iframe>
+            <div class="w-full max-w-3xl bg-white/95 backdrop-blur-md border border-gray-200 px-6 py-4 flex items-center justify-end gap-3 shadow-2xl rounded-xl">
+                <a id="receiptOpenLink" href="#" target="_blank" class="px-6 py-2.5 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-colors text-center">新标签页打开</a>
+                <button type="button" class="px-6 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors" onclick="closeReceiptModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        // Toast function
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            
+            const icon = document.createElement('i');
+            icon.style.fontSize = '24px';
+            if (type === 'success') {
+                icon.className = 'bx bx-check-circle text-green-500';
+            } else {
+                icon.className = 'bx bx-error-circle text-red-500';
+            }
+            
+            const text = document.createElement('span');
+            text.textContent = message;
+            
+            toast.appendChild(icon);
+            toast.appendChild(text);
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-20px)';
+                toast.style.transition = 'all 0.3s ease-in';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Status badge helper
+        function getStatusBadge(status) {
+            const s = (status || '').toLowerCase();
+            let bg = 'bg-gray-100', text = 'text-gray-600', border = 'border-gray-200', label = status || '未知';
+            
+            if (s === 'pending') { bg = 'bg-gray-100'; text = 'text-gray-700'; border = 'border-gray-200'; label = '新订单'; }
+            else if (s === 'verifying') { bg = 'bg-yellow-50'; text = 'text-yellow-700'; border = 'border-yellow-200'; label = '待核实'; }
+            else if (s === 'paid') { bg = 'bg-emerald-50'; text = 'text-emerald-700'; border = 'border-emerald-200'; label = '已付款'; }
+            else if (s === 'processing') { bg = 'bg-blue-50'; text = 'text-blue-700'; border = 'border-blue-200'; label = '备货中'; }
+            else if (s === 'shipped') { bg = 'bg-indigo-50'; text = 'text-indigo-700'; border = 'border-indigo-200'; label = '已出货'; }
+            else if (s === 'completed') { bg = 'bg-green-50'; text = 'text-green-700'; border = 'border-green-200'; label = '已完成'; }
+            else if (s === 'cancelled') { bg = 'bg-red-50'; text = 'text-red-700'; border = 'border-red-200'; label = '已取消'; }
+            
+            return `<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${bg} ${text} border ${border}">${label}</span>`;
+        }
+
+        // Format currency
+        function formatCurrency(amount) {
+            return 'RM ' + Number(amount || 0).toFixed(2);
+        }
+
+        function calculateOrderAmounts(subtotal, shippingFee, markupPercent, fallbackTotal) {
+            const safeSubtotal = Number(subtotal) || 0;
+            const safeShippingFee = Number(shippingFee) || 0;
+            const safeMarkupPercent = Math.max(0, Number(markupPercent) || 0);
+            const markupAmount = safeSubtotal * safeMarkupPercent / 100;
+            const computedTotal = safeSubtotal + markupAmount + safeShippingFee;
+            const hasFallbackTotal = fallbackTotal !== null && fallbackTotal !== undefined && fallbackTotal !== '';
+            return {
+                subtotal: safeSubtotal,
+                shippingFee: safeShippingFee,
+                markupPercent: safeMarkupPercent,
+                markupAmount,
+                finalTotal: hasFallbackTotal ? Number(fallbackTotal) : computedTotal
+            };
+        }
+        
+        // Format date
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const d = new Date(dateStr);
+                return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '-');
+            } catch (e) {
+                return dateStr;
+            }
+        }
+
+        async function fetchOrderDetail() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const orderId = urlParams.get('id');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            
+            if (!orderId) {
+                showToast('订单ID无效', 'error');
+                if (loadingIndicator) {
+                    loadingIndicator.innerHTML = `
+                        <div class="flex flex-col items-center justify-center gap-2 text-red-500">
+                            <i class='bx bx-error-circle text-3xl mb-1'></i>
+                            <p>未找到订单ID，请返回订单列表重试</p>
+                        </div>
+                    `;
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/orders/${orderId}`);
+                if (!response.ok) {
+                    throw new Error('网络响应错误');
+                }
+                
+                const data = await response.json();
+                const order = data.data || data; // Handle different response structures
+                
+                if (!document.getElementById('loadingIndicator')) return; // Page changed during fetch
+                
+                await renderOrderDetail(order);
+                
+                document.getElementById('loadingIndicator').classList.add('hidden');
+                const orderContent = document.getElementById('orderContent');
+                if (orderContent) orderContent.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('获取订单详情失败:', error);
+                const indicator = document.getElementById('loadingIndicator');
+                if (indicator) {
+                    indicator.innerHTML = `
+                        <div class="flex flex-col items-center justify-center gap-2 text-red-500">
+                            <i class='bx bx-error-circle text-3xl mb-1'></i>
+                            <p>加载订单详情失败，请刷新重试</p>
+                        </div>
+                    `;
+                }
+                showToast('加载订单详情失败', 'error');
+            }
+        }
+
+        // Track modal state
+        let currentOrderId = null;
+        let currentOrderCustomerId = null;
+        let currentTrackingNumber = '';
+        let selectedAddProduct = null;
+        let addItemSearchTimer = null;
+
+        function openTrackingModal() {
+            document.getElementById('trackingModal').classList.remove('hidden');
+        }
+
+        function closeTrackingModal() {
+            document.getElementById('trackingModal').classList.add('hidden');
+        }
+
+        function openAddItemModal() {
+            if (!isEditMode) return;
+            selectedAddProduct = null;
+            const modal = document.getElementById('addItemModal');
+            const input = document.getElementById('addItemSearchInput');
+            const results = document.getElementById('addItemSearchResults');
+            const qtyInput = document.getElementById('addItemQtyInput');
+            const selectedInfo = document.getElementById('addItemSelectedInfo');
+            if (results) results.classList.add('hidden');
+            if (qtyInput) qtyInput.value = '1';
+            if (selectedInfo) selectedInfo.textContent = '-';
+            if (input) input.value = '';
+            if (modal) modal.classList.remove('hidden');
+            if (input) input.focus();
+        }
+
+        function closeAddItemModal() {
+            const modal = document.getElementById('addItemModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function searchAddItemProducts(keyword) {
+            const results = document.getElementById('addItemSearchResults');
+            if (!results) return;
+            if (!keyword) {
+                results.classList.add('hidden');
+                results.innerHTML = '';
+                return;
+            }
+
+            results.classList.remove('hidden');
+            results.innerHTML = `<div class="px-4 py-3 text-sm text-gray-500">搜索中...</div>`;
+
+            try {
+                const customerIdParam = currentOrderCustomerId ? `&customer_id=${encodeURIComponent(currentOrderCustomerId)}` : '';
+                const res = await fetch(`/api/products?keyword=${encodeURIComponent(keyword)}&status=active&exclude_inactive_brands=true&limit=50${customerIdParam}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const list = data.data || data;
+                if (!Array.isArray(list) || list.length === 0) {
+                    results.innerHTML = `<div class="px-4 py-3 text-sm text-gray-500">没有找到匹配商品</div>`;
+                    return;
+                }
+
+                results.innerHTML = '';
+                list.slice(0, 50).forEach(p => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'w-full text-left px-4 py-3 hover:bg-gray-50 flex justify-between items-center gap-3 border-b border-gray-100 last:border-b-0';
+                    const sku = p.sku || '-';
+                    const name = p.name || '-';
+                    const stock = Number(p.stock || 0);
+                    const price = Number(p.cost || 0);
+                    item.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="text-sm font-medium text-gray-900 truncate">${sku} - ${name}</div>
+                            <div class="text-xs text-gray-500">库存: ${stock}</div>
+                        </div>
+                        <div class="text-sm font-semibold text-green-600 whitespace-nowrap">RM ${price.toFixed(2)}</div>
+                    `;
+                    item.addEventListener('click', () => {
+                        selectedAddProduct = {
+                            id: p.id,
+                            sku: sku,
+                            name: name,
+                            stock: stock,
+                            cost: price
+                        };
+                        const selectedInfo = document.getElementById('addItemSelectedInfo');
+                        if (selectedInfo) selectedInfo.textContent = `${sku} - ${name}`;
+                        results.classList.add('hidden');
+                    });
+                    results.appendChild(item);
+                });
+            } catch (e) {
+                console.error('Search add item products failed', e);
+                results.innerHTML = `<div class="px-4 py-3 text-sm text-red-500">搜索失败，请稍后重试</div>`;
+            }
+        }
+
+        function confirmAddItem() {
+            if (!isEditMode) return;
+            if (!selectedAddProduct) {
+                showToast('请选择商品', 'error');
+                return;
+            }
+
+            const qty = Number(document.getElementById('addItemQtyInput').value) || 0;
+            if (qty <= 0) {
+                showToast('请输入有效数量', 'error');
+                return;
+            }
+
+            const sku = selectedAddProduct.sku || '-';
+            const existing = Array.from(document.querySelectorAll('.item-qty-input')).find(
+                input => (input.getAttribute('data-sku') || '') === sku && input.getAttribute('data-id')
+            );
+            if (existing) {
+                existing.value = String((Number(existing.value) || 0) + qty);
+                recalculateTotals();
+                closeAddItemModal();
+                return;
+            }
+
+            const existingNew = Array.from(document.querySelectorAll('.item-qty-input')).find(
+                input => (input.getAttribute('data-sku') || '') === sku && input.getAttribute('data-product-id')
+            );
+            if (existingNew) {
+                existingNew.value = String((Number(existingNew.value) || 0) + qty);
+                recalculateTotals();
+                closeAddItemModal();
+                return;
+            }
+
+            const price = Number(selectedAddProduct.cost || 0);
+            const total = price * qty;
+            const itemsContainer = document.getElementById('orderItemsContainer');
+            if (!itemsContainer) return;
+
+            const newKey = `new-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+            const tr = document.createElement('tr');
+            tr.className = 'border-b border-gray-100 hover:bg-gray-50 transition-colors';
+            tr.setAttribute('data-new-item', '1');
+            tr.setAttribute('data-new-key', newKey);
+
+            tr.innerHTML = `
+                <td class="px-6 py-4 font-medium text-gray-700 align-middle">${sku}</td>
+                <td class="px-6 py-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 flex-shrink-0 border border-gray-200"><i class='bx bx-image text-xl'></i></div>
+                        <div>
+                            <div class="font-medium text-gray-900">${selectedAddProduct.name}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-6 py-4 text-center text-gray-600 align-middle">
+                    <span class="item-price-text hidden">${formatCurrency(price)}</span>
+                    <input type="number" class="item-price-input w-24 text-center border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500"
+                        value="${price}" min="0" step="0.01" onchange="recalculateTotals()">
+                </td>
+                <td class="px-6 py-4 text-center text-gray-900 align-middle">
+                    <span class="item-qty-text hidden">${qty}</span>
+                    <input type="number" class="item-qty-input w-20 text-center border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500"
+                        value="${qty}" min="1" data-product-id="${selectedAddProduct.id}" data-price="${price}" data-sku="${sku}" onchange="recalculateTotals()">
+                    <button type="button" class="ml-2 text-red-600 hover:text-red-700" onclick="removeNewAddedItem('${newKey}')">
+                        <i class='bx bx-trash'></i>
+                    </button>
+                </td>
+                <td class="px-6 py-4 text-right font-medium text-gray-900 align-middle item-total-display">${formatCurrency(total)}</td>
+            `;
+
+            itemsContainer.appendChild(tr);
+            recalculateTotals();
+            closeAddItemModal();
+        }
+
+        function removeNewAddedItem(newKey) {
+            if (!isEditMode) return;
+            if (!newKey) return;
+            const row = document.querySelector(`tr[data-new-key="${newKey}"]`);
+            if (row) row.remove();
+            recalculateTotals();
+        }
+
+        function isPdfUrl(url) {
+            return /\.pdf(\?|#|$)/i.test(url || '');
+        }
+
+        function showReceiptModal(receiptUrl) {
+            const modal = document.getElementById('receiptPreviewModal');
+            const img = document.getElementById('receiptPreviewImage');
+            const pdf = document.getElementById('receiptPreviewPdf');
+            const openLink = document.getElementById('receiptOpenLink');
+            if (openLink) openLink.href = receiptUrl;
+            if (!modal || !img || !pdf) return;
+
+            if (isPdfUrl(receiptUrl)) {
+                pdf.src = receiptUrl;
+                pdf.classList.remove('hidden');
+                img.classList.add('hidden');
+                img.src = '';
+            } else {
+                img.src = receiptUrl;
+                img.classList.remove('hidden');
+                pdf.classList.add('hidden');
+                pdf.src = '';
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeReceiptModal() {
+            const modal = document.getElementById('receiptPreviewModal');
+            const img = document.getElementById('receiptPreviewImage');
+            const pdf = document.getElementById('receiptPreviewPdf');
+            if (!modal || !img || !pdf) return;
+            modal.classList.add('hidden');
+            setTimeout(() => {
+                img.src = '';
+                pdf.src = '';
+                img.classList.add('hidden');
+                pdf.classList.add('hidden');
+            }, 150);
+        }
+
+        function buildTrackLink(courier, trackingNumber) {
+            const num = (trackingNumber || '').trim();
+            if (!num) return '#';
+            let link = `https://www.tracking.my/track/${num}`;
+            const courierMapping = {
+                'J&T Express': 'jnt',
+                'PosLaju': 'poslaju',
+                'NinjaVan': 'ninjavan',
+                'Shopee Xpress': 'shopee',
+                'GDEX': 'gdex',
+                'DHL': 'dhl',
+                'City-Link': 'citylink'
+            };
+            if (courier && courierMapping[courier]) {
+                link = `https://www.tracking.my/${courierMapping[courier]}/${num}`;
+            }
+            return link;
+        }
+
+        function copyTrackingNumber(trackingNumber) {
+            const num = (trackingNumber || '').trim();
+            if (!num) return;
+            navigator.clipboard.writeText(num);
+            showToast('运单号已复制');
+        }
+
+        async function fetchAndRenderTrackings() {
+            const trackingDisplay = document.getElementById('trackingDisplay');
+            const trackingEmpty = document.getElementById('trackingEmpty');
+            const list = document.getElementById('trackingList');
+            if (!currentOrderId || !trackingDisplay || !trackingEmpty || !list) return;
+
+            try {
+                const response = await fetch(`/api/orders/${currentOrderId}/trackings`);
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.message || '获取物流记录失败');
+                }
+
+                const rows = Array.isArray(data.data) ? data.data : [];
+                if (rows.length === 0) {
+                    trackingDisplay.classList.add('hidden');
+                    trackingEmpty.classList.remove('hidden');
+                    list.innerHTML = '';
+                    return;
+                }
+
+                trackingDisplay.classList.remove('hidden');
+                trackingEmpty.classList.add('hidden');
+
+                list.innerHTML = rows.map(r => {
+                    const courier = r.courier || '未指定快递';
+                    const num = r.tracking_number || '-';
+                    const createdAt = r.created_at || '';
+                    const link = buildTrackLink(r.courier, r.tracking_number);
+                    const safeNum = String(num).replace(/'/g, "\\'");
+                    return `
+                        <div class="border border-gray-200 rounded-lg p-3 bg-gray-50/50">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-xs text-gray-500">${courier}</div>
+                                    <div class="font-semibold text-gray-900 break-all">${num}</div>
+                                    ${createdAt ? `<div class="text-xs text-gray-400 mt-1">${createdAt}</div>` : ''}
+                                </div>
+                                <button type="button" class="w-8 h-8 rounded-lg border border-red-100 flex items-center justify-center text-red-500 hover:bg-red-50 transition-colors flex-shrink-0" onclick="deleteTrackingRecord(${r.id})" title="删除">
+                                    <i class='bx bx-trash'></i>
+                                </button>
+                            </div>
+                            <div class="flex flex-col gap-2 mt-3">
+                                <button type="button" class="text-gray-600 hover:text-gray-900 text-sm font-medium flex items-center justify-center gap-1 transition-colors w-full py-1.5 bg-white hover:bg-gray-100 rounded border border-gray-200" onclick="copyTrackingNumber('${safeNum}')">
+                                    <i class='bx bx-copy'></i> 复制单号
+                                </button>
+                                <a href="${link}" target="_blank" class="w-full py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded text-sm font-medium transition-colors flex items-center justify-center gap-1">
+                                    <i class='bx bx-search-alt-2'></i> 查询行程
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Fetch trackings error:', error);
+                showToast(error.message || '获取物流记录失败', 'error');
+            }
+        }
+
+        async function deleteTrackingRecord(trackingId) {
+            if (!currentOrderId || !trackingId) return;
+            if (!confirm('确定要删除这条物流记录吗？')) return;
+            try {
+                const response = await fetch(`/api/orders/${currentOrderId}/trackings/${trackingId}`, { method: 'DELETE' });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.message || '删除失败');
+                }
+                showToast('物流记录已删除');
+                await fetchOrderDetail();
+            } catch (error) {
+                console.error('Delete tracking error:', error);
+                showToast(error.message || '删除失败', 'error');
+            }
+        }
+
+        async function saveTrackingInfo() {
+            const courier = document.getElementById('courierSelect').value;
+            const trackingNumber = document.getElementById('trackingNumberInput').value.trim();
+            
+            if (!trackingNumber) {
+                showToast('请填写运单号', 'error');
+                return;
+            }
+            
+            const btn = document.getElementById('saveTrackingBtn');
+            const originalText = btn.textContent;
+            btn.textContent = '保存中...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`/api/orders/${currentOrderId}/trackings`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        courier: courier,
+                        tracking_number: trackingNumber
+                    })
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || '保存失败');
+                }
+                
+                showToast('物流记录已添加');
+                closeTrackingModal();
+                await fetchOrderDetail();
+            } catch (error) {
+                console.error('Save tracking error:', error);
+                showToast(error.message, 'error');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        async function updateOrderStatus() {
+            const newStatus = document.getElementById('statusSelect').value;
+            const btn = document.getElementById('updateStatusBtn');
+            const originalText = btn.textContent;
+            
+            btn.textContent = '更新中...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch(`/api/orders/${currentOrderId}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        status: newStatus
+                    })
+                });
+                
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.message || '状态更新失败');
+                }
+                
+                showToast('订单状态已成功更新');
+                fetchOrderDetail(); // Refresh data
+            } catch (error) {
+                console.error('Update status error:', error);
+                showToast(error.message, 'error');
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        async function renderOrderDetail(order) {
+            // Header
+            const orderIdDisplay = `${order.id || ''}`;
+            document.getElementById('pageTitle').textContent = `订单 ${orderIdDisplay}`;
+            
+            const currentStatus = (order.status || 'pending').toLowerCase();
+            document.getElementById('statusSelect').value = currentStatus;
+
+            const canEditOrder = currentStatus === 'pending';
+            const editOrderBtn = document.getElementById('editOrderBtn');
+            const addOrderItemBtn = document.getElementById('addOrderItemBtn');
+            const saveOrderChangesBtn = document.getElementById('saveOrderChangesBtn');
+            currentOrderCustomerId = order.customer_id || order.customerId || null;
+            if (editOrderBtn) {
+                if (canEditOrder) {
+                    editOrderBtn.classList.remove('hidden');
+                } else {
+                    editOrderBtn.classList.add('hidden');
+                }
+            }
+            if (addOrderItemBtn) addOrderItemBtn.classList.add('hidden');
+            if (!canEditOrder) {
+                isEditMode = false;
+                removedItemIds = [];
+                if (saveOrderChangesBtn) saveOrderChangesBtn.classList.add('hidden');
+                closeAddItemModal();
+            }
+            
+            document.getElementById('orderDateText').textContent = `下单时间: ${formatDate(order.createdAt || order.date)}`;
+
+            // Customer Info
+            const customerName = order.customer?.name || order.customer_name || '-';
+            const customerId = order.customer?.id || order.customer_id || order.customerId || null;
+            const customerNameEl = document.getElementById('customerName');
+            const customerDetailLink = document.getElementById('customerDetailLink');
+            if (customerNameEl) customerNameEl.textContent = customerName;
+            if (customerDetailLink) {
+                if (customerId) {
+                    customerDetailLink.href = `/customer_detail.html?id=${encodeURIComponent(customerId)}`;
+                    customerDetailLink.classList.remove('pointer-events-none', 'text-gray-900');
+                    customerDetailLink.classList.add('text-blue-600', 'hover:text-blue-800', 'hover:underline');
+                    customerDetailLink.setAttribute('aria-disabled', 'false');
+                } else {
+                    customerDetailLink.href = '#';
+                    customerDetailLink.classList.add('pointer-events-none', 'text-gray-900');
+                    customerDetailLink.classList.remove('text-blue-600', 'hover:text-blue-800', 'hover:underline');
+                    customerDetailLink.setAttribute('aria-disabled', 'true');
+                }
+            }
+            document.getElementById('customerPhone').textContent = order.customer?.phone || order.customer_phone || '-';
+            document.getElementById('customerEmail').textContent = order.customer?.email || order.customer_email || '-';
+
+            // Order Info
+            document.getElementById('orderIdText').textContent = orderIdDisplay;
+            document.getElementById('createdAtText').textContent = formatDate(order.createdAt || order.date);
+            document.getElementById('paymentMethodText').textContent = order.payment_method || order.paymentMethod || '银行转账';
+
+            // Dropship Info
+            const dropshipBadge = document.getElementById('dropshipBadge');
+            const dropshipIdContainer = document.getElementById('dropshipIdContainer');
+            const airwayBillContainer = document.getElementById('airwayBillContainer');
+            
+            if (order.is_dropship) {
+                if (dropshipBadge) dropshipBadge.classList.remove('hidden');
+                
+                if (order.dropship_order_id) {
+                    if (dropshipIdContainer) {
+                        dropshipIdContainer.classList.remove('hidden');
+                        document.getElementById('dropshipIdText').textContent = order.dropship_order_id;
+                    }
+                } else {
+                    if (dropshipIdContainer) dropshipIdContainer.classList.add('hidden');
+                }
+                
+                if (order.airway_bill_url) {
+                    if (airwayBillContainer) {
+                        airwayBillContainer.classList.remove('hidden');
+                        document.getElementById('airwayBillLink').href = order.airway_bill_url;
+                    }
+                } else {
+                    if (airwayBillContainer) airwayBillContainer.classList.add('hidden');
+                }
+            } else {
+                if (dropshipBadge) dropshipBadge.classList.add('hidden');
+                if (dropshipIdContainer) dropshipIdContainer.classList.add('hidden');
+                if (airwayBillContainer) airwayBillContainer.classList.add('hidden');
+            }
+
+            if (order.receipt_url) {
+                const receiptContainer = document.getElementById('receiptContainer');
+                const receiptLink = document.getElementById('receiptLink');
+                if (receiptContainer && receiptLink) {
+                    receiptContainer.style.display = 'flex';
+                    receiptLink.href = order.receipt_url;
+                    receiptLink.onclick = (e) => {
+                        e.preventDefault();
+                        showReceiptModal(order.receipt_url);
+                    };
+                }
+            } else {
+                const receiptContainer = document.getElementById('receiptContainer');
+                if (receiptContainer) {
+                    receiptContainer.style.display = 'none';
+                }
+            }
+
+            // Shipping Info
+            document.getElementById('shippingName').textContent = order.shipping?.name || order.shipping_name || order.customer?.name || order.customer_name || '-';
+            document.getElementById('shippingPhone').textContent = order.shipping?.phone || order.shipping_phone || order.customer?.phone || order.customer_phone || '-';
+            document.getElementById('shippingAddress').textContent = order.address || order.shipping?.address || order.shipping_address || '-';
+
+            currentOrderId = order.id;
+            const trackingDisplay = document.getElementById('trackingDisplay');
+            const trackingEmpty = document.getElementById('trackingEmpty');
+            const editTrackingBtn = document.getElementById('editTrackingBtn');
+            const deliveryMethodSelect = document.getElementById('deliveryMethodSelect');
+            const pickupHint = document.getElementById('pickupHint');
+
+            editTrackingBtn.onclick = () => {
+                document.getElementById('courierSelect').value = '';
+                document.getElementById('trackingNumberInput').value = '';
+                openTrackingModal();
+            };
+
+            const deliveryMethod = (order.delivery_method || 'shipping').toLowerCase();
+            if (deliveryMethodSelect) {
+                deliveryMethodSelect.value = deliveryMethod;
+                deliveryMethodSelect.onchange = async () => {
+                    const nextVal = (deliveryMethodSelect.value || 'shipping').toLowerCase();
+                    try {
+                        const res = await fetch(`/api/orders/${currentOrderId}/delivery-method`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ delivery_method: nextVal })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || '更新失败');
+                        showToast('已更新配送方式');
+                        await fetchOrderDetail();
+                    } catch (e) {
+                        showToast(e.message || '更新失败', 'error');
+                        if (deliveryMethodSelect) deliveryMethodSelect.value = deliveryMethod;
+                    }
+                };
+            }
+
+            if (deliveryMethod === 'pickup') {
+                if (pickupHint) pickupHint.classList.remove('hidden');
+                if (trackingDisplay) trackingDisplay.classList.add('hidden');
+                if (trackingEmpty) trackingEmpty.classList.add('hidden');
+                if (editTrackingBtn) editTrackingBtn.classList.add('hidden');
+            } else {
+                if (pickupHint) pickupHint.classList.add('hidden');
+                if (editTrackingBtn) editTrackingBtn.classList.remove('hidden');
+                await fetchAndRenderTrackings();
+            }
+
+            // Items
+            const itemsContainer = document.getElementById('orderItemsContainer');
+            itemsContainer.innerHTML = '';
+            
+            const items = order.items || [];
+            let subtotal = 0;
+            if (items.length === 0) {
+                itemsContainer.innerHTML = `
+                    <tr>
+                                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                                            暂无商品明细
+                                        </td>
+                                    </tr>
+                `;
+            } else {
+                items.forEach(item => {
+                    const price = Number(item.price || 0);
+                const quantity = Number(item.qty || item.quantity || 1);
+                const total = price * quantity;
+                subtotal += total;
+                    
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-b border-gray-100 hover:bg-gray-50 transition-colors';
+                    if (item.id) tr.setAttribute('data-item-id', item.id);
+                    
+                    // Handle image logic
+                    const imgSrc = item.img || item.image || item.image_url;
+                    const imageHtml = imgSrc 
+                        ? `<img src="${imgSrc}" alt="${item.name || '商品图片'}" class="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-gray-200">`
+                        : `<div class="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 flex-shrink-0 border border-gray-200"><i class='bx bx-image text-xl'></i></div>`;
+
+                    tr.innerHTML = `
+                                <td class="px-6 py-4 font-medium text-gray-700 align-middle">
+                                    ${item.sku || '-'}
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="flex items-center gap-3">
+                                        ${imageHtml}
+                                        <div>
+                                            <div class="font-medium text-gray-900">${item.name || item.product_name || '-'}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-center text-gray-600 align-middle">
+                                    <span class="item-price-text">${formatCurrency(price)}</span>
+                                    <input type="number" class="item-price-input w-24 text-center border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500 hidden"
+                                        value="${price}" min="0" step="0.01" onchange="recalculateTotals()">
+                                </td>
+                                <td class="px-6 py-4 text-center text-gray-900 align-middle">
+                                    <span class="item-qty-text">${quantity}</span>
+                                    <input type="number" class="item-qty-input w-20 text-center border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500 hidden"
+                                        value="${quantity}" min="1" data-id="${item.id}" data-price="${price}" data-sku="${item.sku || '-'}" onchange="recalculateTotals()">
+                                    <button type="button" class="item-remove-btn ml-2 text-red-600 hover:text-red-700 hidden" onclick="removeOrderItem(${item.id})">
+                                        <i class='bx bx-trash'></i>
+                                    </button>
+                                </td>
+                                <td class="px-6 py-4 text-right font-medium text-gray-900 align-middle item-total-display">${formatCurrency(total)}</td>
+                            `;
+                    itemsContainer.appendChild(tr);
+                });
+            }
+
+            const amounts = calculateOrderAmounts(
+                subtotal,
+                order.shipping || order.shipping_fee || order.shippingFee || 0,
+                order.markup_percent || order.markupPercent || 0,
+                order.total
+            );
+            document.getElementById('subtotalAmount').textContent = formatCurrency(amounts.subtotal);
+            document.getElementById('markupPercentText').textContent = `${amounts.markupPercent.toFixed(2)}%`;
+            document.getElementById('markupPercentInput').value = amounts.markupPercent.toFixed(2);
+            document.getElementById('markupAmount').textContent = formatCurrency(amounts.markupAmount);
+            document.getElementById('shippingFeeText').textContent = amounts.shippingFee.toFixed(2);
+            document.getElementById('shippingFeeInput').value = amounts.shippingFee.toFixed(2);
+            document.getElementById('totalAmount').textContent = formatCurrency(amounts.finalTotal);
+
+            // Show and setup print button
+            const printBtn = document.getElementById('printOrderBtn');
+            if (printBtn) {
+                printBtn.classList.remove('hidden');
+                printBtn.onclick = () => {
+                    window.open(`/customer/invoice.html?id=${order.id}&source=admin`, '_blank');
+                };
+            }
+        }
+
+        let isEditMode = false;
+        let removedItemIds = [];
+
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const btnText = document.getElementById('editBtnText');
+            const btnIcon = document.getElementById('editBtnIcon');
+            const saveBtn = document.getElementById('saveOrderChangesBtn');
+            const addBtn = document.getElementById('addOrderItemBtn');
+            const shippingText = document.getElementById('shippingFeeText');
+            const shippingInput = document.getElementById('shippingFeeInput');
+            const markupText = document.getElementById('markupPercentText');
+            const markupInput = document.getElementById('markupPercentInput');
+            const markupSuffix = document.getElementById('markupPercentSuffix');
+            
+            if (isEditMode) {
+                btnText.textContent = '取消编辑';
+                btnIcon.className = 'bx bx-x';
+                saveBtn.classList.remove('hidden');
+                if (addBtn) addBtn.classList.remove('hidden');
+                
+                shippingText.classList.add('hidden');
+                shippingInput.classList.remove('hidden');
+                markupText.classList.add('hidden');
+                markupInput.classList.remove('hidden');
+                markupSuffix.classList.remove('hidden');
+                
+                document.querySelectorAll('.item-qty-text').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.item-qty-input').forEach(el => el.classList.remove('hidden'));
+                document.querySelectorAll('.item-remove-btn').forEach(el => el.classList.remove('hidden'));
+                document.querySelectorAll('.item-price-text').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.item-price-input').forEach(el => el.classList.remove('hidden'));
+            } else {
+                btnText.textContent = '编辑订单';
+                btnIcon.className = 'bx bx-edit';
+                saveBtn.classList.add('hidden');
+                if (addBtn) addBtn.classList.add('hidden');
+
+                shippingText.classList.remove('hidden');
+                shippingInput.classList.add('hidden');
+                markupText.classList.remove('hidden');
+                markupInput.classList.add('hidden');
+                markupSuffix.classList.add('hidden');
+
+                document.querySelectorAll('.item-qty-text').forEach(el => el.classList.remove('hidden'));
+                document.querySelectorAll('.item-qty-input').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.item-remove-btn').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.item-price-text').forEach(el => el.classList.remove('hidden'));
+                document.querySelectorAll('.item-price-input').forEach(el => el.classList.add('hidden'));
+                removedItemIds = [];
+                closeAddItemModal();
+                
+                // 取消编辑时重新加载数据，恢复原始值
+                fetchOrderDetail();
+            }
+        }
+
+        function removeOrderItem(itemId) {
+            if (!isEditMode) return;
+            if (!itemId) return;
+            if (!confirm('确定要从订单中删除这个商品吗？')) return;
+
+            const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+            if (row) row.remove();
+            if (!removedItemIds.includes(itemId)) removedItemIds.push(itemId);
+            recalculateTotals();
+        }
+
+        // 重新计算总额并显示保存按钮
+        function recalculateTotals() {
+            let newSubtotal = 0;
+            document.querySelectorAll('#orderItemsContainer tr').forEach(row => {
+                const qtyInput = row.querySelector('.item-qty-input');
+                const priceInput = row.querySelector('.item-price-input');
+                const totalDisplay = row.querySelector('.item-total-display');
+                if (!qtyInput) return;
+
+                const qty = Number(qtyInput.value) || 0;
+                const price = priceInput ? (Number(priceInput.value) || 0) : (Number(qtyInput.getAttribute('data-price')) || 0);
+                const total = qty * price;
+                newSubtotal += total;
+
+                const qtyText = qtyInput.previousElementSibling;
+                if (qtyText && qtyText.classList.contains('item-qty-text')) {
+                    qtyText.textContent = qty;
+                }
+
+                if (priceInput) {
+                    const priceText = priceInput.previousElementSibling;
+                    if (priceText && priceText.classList.contains('item-price-text')) {
+                        priceText.textContent = formatCurrency(price);
+                    }
+                }
+
+                if (totalDisplay) {
+                    totalDisplay.textContent = formatCurrency(total);
+                }
+            });
+            
+            const shippingInput = document.getElementById('shippingFeeInput');
+            const markupPercentInput = document.getElementById('markupPercentInput');
+            const newShipping = Number(shippingInput.value) || 0;
+            const newMarkupPercent = Math.max(0, Number(markupPercentInput.value) || 0);
+            const newMarkupAmount = newSubtotal * newMarkupPercent / 100;
+            const newFinalTotal = newSubtotal + newMarkupAmount + newShipping;
+            
+            document.getElementById('shippingFeeText').textContent = newShipping.toFixed(2);
+            document.getElementById('markupPercentText').textContent = `${newMarkupPercent.toFixed(2)}%`;
+            document.getElementById('markupAmount').textContent = formatCurrency(newMarkupAmount);
+            document.getElementById('subtotalAmount').textContent = formatCurrency(newSubtotal);
+            document.getElementById('totalAmount').textContent = formatCurrency(newFinalTotal);
+            
+            // 显示保存按钮
+            document.getElementById('saveOrderChangesBtn').classList.remove('hidden');
+        }
+        
+        // 提交更新订单明细
+        async function saveOrderDetails() {
+            const btn = document.getElementById('saveOrderChangesBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> 保存中...`;
+            btn.disabled = true;
+            
+            try {
+                const items = [];
+                const addedItemsMap = new Map();
+                document.querySelectorAll('.item-qty-input').forEach(input => {
+                    const id = input.getAttribute('data-id');
+                    const productId = input.getAttribute('data-product-id');
+                    const row = input.closest('tr');
+                    const priceInput = row ? row.querySelector('.item-price-input') : null;
+                    const customPrice = priceInput ? (Number(priceInput.value) || 0) : null;
+                    if (id) {
+                        const itemData = { id: Number(id), qty: Number(input.value) || 0 };
+                        if (customPrice !== null) itemData.price = customPrice;
+                        items.push(itemData);
+                        return;
+                    }
+                    if (productId) {
+                        const qty = Number(input.value) || 0;
+                        if (qty > 0) {
+                            const existing = addedItemsMap.get(productId);
+                            if (existing) {
+                                addedItemsMap.set(productId, { qty: existing.qty + qty, price: customPrice });
+                            } else {
+                                addedItemsMap.set(productId, { qty, price: customPrice });
+                            }
+                        }
+                    }
+                });
+                const addedItems = Array.from(addedItemsMap.entries()).map(([product_id, data]) => ({
+                    product_id: Number(product_id),
+                    qty: data.qty,
+                    price: data.price
+                }));
+                
+                const shippingFee = Number(document.getElementById('shippingFeeInput').value) || 0;
+                const markupPercent = Math.max(0, Number(document.getElementById('markupPercentInput').value) || 0);
+                // 去除 RM 前缀后再转换数字
+                const totalStr = document.getElementById('totalAmount').textContent.replace('RM', '').trim();
+                const total = Number(totalStr);
+                
+                const res = await fetch(`/api/orders/${currentOrderId}/details`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        shipping: shippingFee,
+                        markup_percent: markupPercent,
+                        total: total,
+                        items: items,
+                        removed_item_ids: removedItemIds,
+                        added_items: addedItems
+                    })
+                });
+                
+                if (res.ok) {
+                    showToast('订单明细已更新', 'success');
+                    btn.classList.add('hidden');
+                    
+                    // 恢复按钮状态为“编辑订单”
+                    isEditMode = false;
+                    document.getElementById('editBtnText').textContent = '编辑订单';
+                    document.getElementById('editBtnIcon').className = 'bx bx-edit';
+                    
+                    // 等待提示显示一会儿后，刷新整个页面以确保数据完全更新
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 800);
+                } else {
+                    const data = await res.json();
+                    showToast(data.message || '更新失败', 'error');
+                }
+            } catch (error) {
+                console.error('Save order details error:', error);
+                showToast('保存失败，请重试', 'error');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // Initialize
+        function initPage() {
+            if (!document.getElementById('loadingIndicator')) return;
+            fetchOrderDetail();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initPage);
+        } else {
+            initPage();
+        }
+        
+        if (!window.__orderDetailPageTurboBound) {
+            document.addEventListener('turbo:load', initPage);
+            window.__orderDetailPageTurboBound = true;
+        }
+
+        if (!window.__orderDetailAddItemSearchBound) {
+            const searchInput = document.getElementById('addItemSearchInput');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    const keyword = (e.target.value || '').trim();
+                    if (addItemSearchTimer) clearTimeout(addItemSearchTimer);
+                    addItemSearchTimer = setTimeout(() => {
+                        searchAddItemProducts(keyword);
+                    }, 300);
+                });
+            }
+            document.addEventListener('click', (e) => {
+                const input = document.getElementById('addItemSearchInput');
+                const results = document.getElementById('addItemSearchResults');
+                if (!input || !results) return;
+                if (!input.contains(e.target) && !results.contains(e.target)) {
+                    results.classList.add('hidden');
+                }
+            });
+            window.__orderDetailAddItemSearchBound = true;
+        }
+
+        // Export functions to global scope for inline handlers
+        window.openTrackingModal = openTrackingModal;
+        window.closeTrackingModal = closeTrackingModal;
+        window.copyTrackingNumber = copyTrackingNumber;
+        window.deleteTrackingRecord = deleteTrackingRecord;
+        window.saveTrackingInfo = saveTrackingInfo;
+        window.updateOrderStatus = updateOrderStatus;
+        window.openAddItemModal = openAddItemModal;
+        window.closeAddItemModal = closeAddItemModal;
+        window.confirmAddItem = confirmAddItem;
+        window.removeNewAddedItem = removeNewAddedItem;
+        window.closeReceiptModal = closeReceiptModal;
+        window.toggleEditMode = toggleEditMode;
+        window.recalculateTotals = recalculateTotals;
+        window.saveOrderDetails = saveOrderDetails;
+        window.removeOrderItem = removeOrderItem;
+        })();
+    </script>
+</body>
+</html>

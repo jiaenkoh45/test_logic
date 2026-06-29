@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 品牌管理</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                        slate: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+</head>
+<body class="font-sans bg-slate-50 text-slate-800 antialiased h-screen overflow-hidden">
+    <div class="flex h-full">
+        <b2b-sidebar></b2b-sidebar>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <b2b-header title="品牌管理"></b2b-header>
+
+            <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+                <section class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">品牌管理</h2>
+                        <p class="mt-1 text-sm text-slate-500">统一维护品牌主数据，商品创建前先完成品牌建档。</p>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <a href="/products.html" class="inline-flex items-center px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:border-slate-300 hover:text-slate-900 transition-all shadow-sm">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                            前往商品中心
+                        </a>
+                        <button id="openCreateBrandBtn" class="inline-flex items-center px-4 py-2.5 rounded-xl bg-blue-600 text-sm font-medium text-white hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            新建品牌
+                        </button>
+                    </div>
+                </section>
+
+                <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4 mb-6">
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">品牌总数</p>
+                        <p id="brandTotalStat" class="mt-3 text-3xl font-bold text-slate-900">0</p>
+                        <p class="mt-2 text-xs text-slate-500">当前品牌主数据规模</p>
+                    </div>
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">启用品牌</p>
+                        <p id="brandActiveStat" class="mt-3 text-3xl font-bold text-emerald-600">0</p>
+                        <p class="mt-2 text-xs text-slate-500">可用于商品绑定的品牌</p>
+                    </div>
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">已关联商品品牌</p>
+                        <p id="brandUsedStat" class="mt-3 text-3xl font-bold text-blue-600">0</p>
+                        <p class="mt-2 text-xs text-slate-500">至少关联 1 个商品的品牌</p>
+                    </div>
+                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">商品关联总量</p>
+                        <p id="brandProductStat" class="mt-3 text-3xl font-bold text-violet-600">0</p>
+                        <p class="mt-2 text-xs text-slate-500">全部品牌对应商品数量汇总</p>
+                    </div>
+                </section>
+
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm mb-6">
+                    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_180px_auto]">
+                        <label class="relative block">
+                            <span class="sr-only">搜索品牌</span>
+                            <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-slate-400">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            </span>
+                            <input id="keywordInput" type="text" placeholder="搜索品牌名称或描述" class="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10">
+                        </label>
+                        <select id="statusFilter" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10">
+                            <option value="all">全部状态</option>
+                            <option value="active">启用中</option>
+                            <option value="inactive">停用中</option>
+                        </select>
+                        <button id="resetFilterBtn" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-slate-700 hover:border-slate-300 hover:text-slate-900 transition-all">
+                            重置筛选
+                        </button>
+                    </div>
+                </section>
+
+                <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div class="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800">品牌列表</h3>
+                            <p id="brandListSummary" class="mt-1 text-sm text-slate-500">共 0 个品牌</p>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-left">
+                            <thead class="bg-slate-50 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">品牌</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">描述</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">状态</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">关联商品</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">更新时间</th>
+                                    <th class="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="brandTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <div id="brandModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/40 backdrop-blur-sm p-4">
+        <div class="w-full max-w-lg rounded-3xl border border-white/20 bg-white shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div>
+                    <h3 id="brandModalTitle" class="text-lg font-bold text-slate-800">新建品牌</h3>
+                    <p class="mt-1 text-sm text-slate-500">品牌信息会同步用于商品绑定与筛选。</p>
+                </div>
+                <button id="closeBrandModalBtn" class="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="brandForm" class="space-y-5 px-6 py-6">
+                <input type="hidden" id="brandIdInput">
+                <div>
+                    <label for="brandNameInput" class="mb-2 block text-sm font-semibold text-slate-700">品牌名称</label>
+                    <input id="brandNameInput" type="text" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10" placeholder="请输入品牌名称">
+                </div>
+                <div>
+                    <label for="brandStatusInput" class="mb-2 block text-sm font-semibold text-slate-700">品牌状态</label>
+                    <select id="brandStatusInput" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10">
+                        <option value="active">启用中</option>
+                        <option value="inactive">停用中</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="brandDescriptionInput" class="mb-2 block text-sm font-semibold text-slate-700">品牌描述</label>
+                    <textarea id="brandDescriptionInput" rows="4" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10" placeholder="可填写品牌定位、渠道信息或内部备注"></textarea>
+                </div>
+                <div class="flex justify-end gap-3">
+                    <button type="button" id="cancelBrandModalBtn" class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-medium text-slate-700 hover:border-slate-300 hover:text-slate-900 transition-all">取消</button>
+                    <button type="submit" class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20">保存品牌</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        const initBrands = () => {
+            if (!(localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'))) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            const state = {
+                brands: [],
+                filteredBrands: [],
+                currentPage: 1,
+                pageSize: 10
+            };
+
+            const brandTableBody = document.getElementById('brandTableBody');
+            const brandListSummary = document.getElementById('brandListSummary');
+            const keywordInput = document.getElementById('keywordInput');
+            const statusFilter = document.getElementById('statusFilter');
+            const resetFilterBtn = document.getElementById('resetFilterBtn');
+            const brandModal = document.getElementById('brandModal');
+            const brandModalTitle = document.getElementById('brandModalTitle');
+            const brandForm = document.getElementById('brandForm');
+            const brandIdInput = document.getElementById('brandIdInput');
+            const brandNameInput = document.getElementById('brandNameInput');
+            const brandStatusInput = document.getElementById('brandStatusInput');
+            const brandDescriptionInput = document.getElementById('brandDescriptionInput');
+
+            const escapeHtml = (value) => {
+                const text = value ?? '';
+                return String(text)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            };
+
+            const formatDate = (value) => {
+                if (!value) return '-';
+                const date = new Date(value.replace(' ', 'T'));
+                if (Number.isNaN(date.getTime())) return value;
+                return date.toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            };
+
+            const updateStats = () => {
+                const totalBrands = state.brands.length;
+                const activeBrands = state.brands.filter((brand) => brand.status === 'active').length;
+                const usedBrands = state.brands.filter((brand) => Number(brand.product_count || 0) > 0).length;
+                const productTotal = state.brands.reduce((total, brand) => total + Number(brand.product_count || 0), 0);
+
+                const elTotal = document.getElementById('brandTotalStat');
+                const elActive = document.getElementById('brandActiveStat');
+                const elUsed = document.getElementById('brandUsedStat');
+                const elProduct = document.getElementById('brandProductStat');
+
+                if (elTotal) elTotal.textContent = totalBrands;
+                if (elActive) elActive.textContent = activeBrands;
+                if (elUsed) elUsed.textContent = usedBrands;
+                if (elProduct) elProduct.textContent = productTotal;
+            };
+
+            const renderPagination = () => {
+                let paginationContainer = document.getElementById('paginationContainer');
+                if (!paginationContainer) {
+                    paginationContainer = document.createElement('div');
+                    paginationContainer.id = 'paginationContainer';
+                    paginationContainer.className = 'flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-white';
+                    brandTableBody.closest('section').appendChild(paginationContainer);
+                }
+
+                if (state.filteredBrands.length === 0) {
+                    paginationContainer.innerHTML = '';
+                    return;
+                }
+
+                const totalPages = Math.ceil(state.filteredBrands.length / state.pageSize) || 1;
+                
+                paginationContainer.innerHTML = `
+                    <div class="text-sm text-slate-500">
+                        第 <span class="font-medium text-slate-700">${state.currentPage}</span> / <span class="font-medium text-slate-700">${totalPages}</span> 页
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="prev-page-btn px-3 py-1.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed" ${state.currentPage <= 1 ? 'disabled' : ''}>上一页</button>
+                        <button class="next-page-btn px-3 py-1.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed" ${state.currentPage >= totalPages ? 'disabled' : ''}>下一页</button>
+                    </div>
+                `;
+
+                const prevBtn = paginationContainer.querySelector('.prev-page-btn');
+                const nextBtn = paginationContainer.querySelector('.next-page-btn');
+
+                if (prevBtn) {
+                    prevBtn.addEventListener('click', () => {
+                        if (state.currentPage > 1) {
+                            state.currentPage--;
+                            renderBrands();
+                        }
+                    });
+                }
+
+                if (nextBtn) {
+                    nextBtn.addEventListener('click', () => {
+                        if (state.currentPage < totalPages) {
+                            state.currentPage++;
+                            renderBrands();
+                        }
+                    });
+                }
+            };
+
+            const renderBrands = () => {
+                brandTableBody.innerHTML = '';
+                brandListSummary.textContent = `共 ${state.filteredBrands.length} 个品牌`;
+
+                if (state.filteredBrands.length === 0) {
+                    brandTableBody.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="px-6 py-14 text-center">
+                                <div class="mx-auto max-w-sm">
+                                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 7h14M5 12h14M5 17h9"></path></svg>
+                                    </div>
+                                    <h4 class="mt-4 text-base font-semibold text-slate-700">暂无符合条件的品牌</h4>
+                                    <p class="mt-2 text-sm text-slate-500">可以调整筛选条件，或直接新建品牌以便后续商品绑定。</p>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    renderPagination();
+                    return;
+                }
+
+                const startIndex = (state.currentPage - 1) * state.pageSize;
+                const endIndex = startIndex + state.pageSize;
+                const paginatedBrands = state.filteredBrands.slice(startIndex, endIndex);
+
+                paginatedBrands.forEach((brand) => {
+                    const productCount = Number(brand.product_count || 0);
+                    const statusBadge = brand.status === 'active'
+                        ? '<span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">启用中</span>'
+                        : '<span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">停用中</span>';
+                    const deleteButton = productCount > 0
+                        ? '<button class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-300 cursor-not-allowed" disabled>有关联商品</button>'
+                        : `<button class="delete-brand-btn rounded-lg px-3 py-1.5 text-sm font-medium text-red-500 hover:bg-red-50 transition-all" data-id="${brand.id}" data-name="${escapeHtml(brand.name)}">删除</button>`;
+
+                    brandTableBody.innerHTML += `
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="px-6 py-4">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-800">${escapeHtml(brand.name)}</p>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-slate-600">${escapeHtml(brand.description || '-')}</td>
+                            <td class="px-6 py-4">${statusBadge}</td>
+                            <td class="px-6 py-4 text-sm font-medium text-slate-700">${productCount}</td>
+                            <td class="px-6 py-4 text-sm text-slate-500">${formatDate(brand.updated_at)}</td>
+                            <td class="px-6 py-4 text-right">
+                                <button class="edit-brand-btn rounded-lg px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 transition-all" data-id="${brand.id}">编辑</button>
+                                ${deleteButton}
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                renderPagination();
+            };
+
+            const applyFilters = () => {
+                const keyword = keywordInput.value.trim().toLowerCase();
+                const status = statusFilter.value;
+
+                state.filteredBrands = state.brands.filter((brand) => {
+                    const matchesKeyword = !keyword || [brand.name, brand.description]
+                        .filter(Boolean)
+                        .some((item) => item.toLowerCase().includes(keyword));
+                    const matchesStatus = status === 'all' || brand.status === status;
+                    return matchesKeyword && matchesStatus;
+                });
+
+                state.currentPage = 1;
+                renderBrands();
+            };
+
+            const closeBrandModal = () => {
+                brandModal.classList.add('hidden');
+                brandModal.classList.remove('flex');
+                brandForm.reset();
+                brandIdInput.value = '';
+                brandStatusInput.value = 'active';
+            };
+
+            const openCreateModal = () => {
+                brandModalTitle.textContent = '新建品牌';
+                brandForm.reset();
+                brandIdInput.value = '';
+                brandStatusInput.value = 'active';
+                brandModal.classList.remove('hidden');
+                brandModal.classList.add('flex');
+                brandNameInput.focus();
+            };
+
+            const openEditModal = (brandId) => {
+                const brand = state.brands.find((item) => item.id === brandId);
+                if (!brand) return;
+                brandModalTitle.textContent = '编辑品牌';
+                brandIdInput.value = brand.id;
+                brandNameInput.value = brand.name || '';
+                brandStatusInput.value = brand.status || 'active';
+                brandDescriptionInput.value = brand.description || '';
+                brandModal.classList.remove('hidden');
+                brandModal.classList.add('flex');
+                brandNameInput.focus();
+            };
+
+            const loadBrands = async () => {
+                try {
+                    const response = await fetch('/api/brands');
+                    const brands = await response.json();
+                    
+                    if (!document.getElementById('brandTableBody')) return;
+
+                    if (!response.ok) {
+                        throw new Error(brands.message || '获取品牌列表失败');
+                    }
+
+                    state.brands = Array.isArray(brands) ? brands : [];
+                    state.brands.sort((a, b) => b.id - a.id);
+                    updateStats();
+                    applyFilters();
+                } catch (error) {
+                    console.error(error);
+                    if (window.Toast) window.Toast.error(error.message || '获取品牌列表失败');
+                }
+            };
+
+            document.getElementById('openCreateBrandBtn').addEventListener('click', openCreateModal);
+            document.getElementById('closeBrandModalBtn').addEventListener('click', closeBrandModal);
+            document.getElementById('cancelBrandModalBtn').addEventListener('click', closeBrandModal);
+
+            brandModal.addEventListener('click', (event) => {
+                if (event.target === brandModal) {
+                    closeBrandModal();
+                }
+            });
+
+            keywordInput.addEventListener('input', applyFilters);
+            statusFilter.addEventListener('change', applyFilters);
+            resetFilterBtn.addEventListener('click', () => {
+                keywordInput.value = '';
+                statusFilter.value = 'all';
+                applyFilters();
+            });
+
+            brandForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+
+                const brandId = brandIdInput.value;
+                const payload = {
+                    name: brandNameInput.value.trim(),
+                    status: brandStatusInput.value,
+                    description: brandDescriptionInput.value.trim()
+                };
+
+                const requestUrl = brandId ? `/api/brands/${brandId}` : '/api/brands';
+                const requestMethod = brandId ? 'PUT' : 'POST';
+
+                try {
+                    const response = await fetch(requestUrl, {
+                        method: requestMethod,
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await response.json();
+
+                    if (!document.getElementById('brandTableBody')) return;
+
+                    if (!response.ok) {
+                        throw new Error(result.message || '保存品牌失败');
+                    }
+
+                    closeBrandModal();
+                    if (window.Toast) window.Toast.success(result.message || '品牌保存成功');
+                    await loadBrands();
+                } catch (error) {
+                    console.error(error);
+                    if (window.Toast) window.Toast.error(error.message || '保存品牌失败');
+                }
+            });
+
+            brandTableBody.addEventListener('click', async (event) => {
+                const editButton = event.target.closest('.edit-brand-btn');
+                if (editButton) {
+                    openEditModal(Number(editButton.dataset.id));
+                    return;
+                }
+
+                const deleteButton = event.target.closest('.delete-brand-btn');
+                if (!deleteButton) return;
+
+                const brandId = Number(deleteButton.dataset.id);
+                const brandName = deleteButton.dataset.name;
+                const confirmed = await window.CustomConfirm.show(
+                    '确认删除品牌',
+                    `确定要删除品牌 "${brandName}" 吗？删除后将无法在商品中继续选择该品牌。`,
+                    '确定删除',
+                    'danger'
+                );
+
+                if (!confirmed) return;
+
+                try {
+                    const response = await fetch(`/api/brands/${brandId}`, { method: 'DELETE' });
+                    const result = await response.json();
+                    
+                    if (!document.getElementById('brandTableBody')) return;
+
+                    if (!response.ok) {
+                        throw new Error(result.message || '删除品牌失败');
+                    }
+
+                    if (window.Toast) window.Toast.success(result.message || '品牌删除成功');
+                    await loadBrands();
+                } catch (error) {
+                    console.error(error);
+                    if (window.Toast) window.Toast.error(error.message || '删除品牌失败');
+                }
+            });
+
+            loadBrands();
+        };
+
+        initBrands();
+        })();
+    </script>
+</body>
+</html>

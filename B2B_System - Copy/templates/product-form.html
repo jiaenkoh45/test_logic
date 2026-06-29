@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 商品表单</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                        slate: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            200: '#e2e8f0',
+                            300: '#cbd5e1',
+                            400: '#94a3b8',
+                            500: '#64748b',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+</head>
+<body class="font-sans bg-slate-50 text-slate-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- Sidebar -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- Header -->
+            <b2b-header title="商品中心"></b2b-header>
+
+            <!-- Main Content -->
+            <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+                <div class="max-w-6xl mx-auto">
+                    <div class="mb-6 flex items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800" id="pageTitle">新增商品</h2>
+                            <p class="text-sm text-slate-500 mt-1" id="pageSubtitle">按分区补充商品信息、品牌归属与销售信息</p>
+                        </div>
+                        <button id="backBtn" class="flex items-center px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg font-medium transition-all duration-200 shadow-sm">
+                            <svg class="w-5 h-5 mr-2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            返回
+                        </button>
+                    </div>
+
+                    <form id="productForm" class="space-y-6">
+                        <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                                <div id="formDescriptionSection">
+                                    <p class="text-sm font-semibold text-blue-600">商品资料录入</p>
+                                    <h3 class="mt-2 text-xl font-bold text-slate-800">按分区完成商品维护</h3>
+                                    <p class="mt-2 text-sm text-slate-500">基础信息、品牌绑定、销售信息与图片资料分开维护，便于新增和编辑时快速定位。</p>
+                                </div>
+                                <!-- 定价模式商品名称展示 -->
+                                <div id="pricingProductDisplay" class="hidden">
+                                    <p class="text-sm font-semibold text-emerald-600">正在进行定制成本设定</p>
+                                    <h3 class="mt-2 text-xl font-bold text-slate-800" id="displayProductName">-</h3>
+                                    <p class="mt-2 text-sm text-slate-500">正在为特定客户设定独立的采购成本。</p>
+                                </div>
+                                <div id="formStatsSection" class="grid gap-3 sm:grid-cols-3">
+                                    <div class="rounded-2xl bg-slate-50 px-4 py-3">
+                                        <p class="text-xs font-medium uppercase tracking-wide text-slate-400">基础信息</p>
+                                        <p class="mt-2 text-sm font-semibold text-slate-700">SKU、名称、条形码</p>
+                                    </div>
+                                    <div class="rounded-2xl bg-slate-50 px-4 py-3">
+                                        <p class="text-xs font-medium uppercase tracking-wide text-slate-400">品牌信息</p>
+                                        <p class="mt-2 text-sm font-semibold text-slate-700">仅可选择已有品牌</p>
+                                    </div>
+                                    <div class="rounded-2xl bg-slate-50 px-4 py-3">
+                                        <p class="text-xs font-medium uppercase tracking-wide text-slate-400">图片信息</p>
+                                        <p class="mt-2 text-sm font-semibold text-slate-700">保留上传、预览与移除</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_360px]">
+                            <input type="hidden" name="id" id="productId">
+                            <input type="hidden" name="image_url" id="productImageUrl">
+
+                            <div class="space-y-6">
+                                <section id="baseInfoSection" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                                    <div class="flex items-start justify-between gap-4">
+                                        <div>
+                                            <h3 class="text-lg font-bold text-slate-800">基础信息</h3>
+                                            <p class="mt-1 text-sm text-slate-500">录入用于识别和上架展示的核心商品资料。</p>
+                                        </div>
+                                        <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">Section 1</span>
+                                    </div>
+                                    <div class="mt-6 grid gap-5 md:grid-cols-2">
+                                        <div>
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">SKU</label>
+                                            <input type="text" name="sku" id="productSKU" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="输入 SKU">
+                                        </div>
+                                        <div>
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">商品名称</label>
+                                            <input type="text" name="name" id="productName" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="输入商品名称">
+                                        </div>
+                                        <div>
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">条形码</label>
+                                            <input type="text" name="barcode" id="productBarcode" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="输入条形码">
+                                        </div>
+                                        <div>
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">有效期</label>
+                                            <input type="date" name="expiry_date" id="productExpiryDate" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">状态</label>
+                                            <select name="status" id="productStatus" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                                <option value="active">上架</option>
+                                                <option value="inactive">下架</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section id="brandInfoSection" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                                    <div class="flex items-start justify-between gap-4">
+                                        <div>
+                                            <h3 class="text-lg font-bold text-slate-800">品牌信息</h3>
+                                            <p class="mt-1 text-sm text-slate-500">商品仅可绑定已存在的品牌主数据，品牌创建请前往品牌管理。</p>
+                                        </div>
+                                        <a href="brands.html" class="inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition-all hover:border-slate-300 hover:text-slate-900">
+                                            品牌管理
+                                        </a>
+                                    </div>
+                                    <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+                                        <div>
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">品牌选择</label>
+                                            <select id="productBrandId" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" disabled>
+                                                <option value="">正在加载品牌...</option>
+                                            </select>
+                                            <p id="brandSelectStatus" class="mt-2 text-xs text-slate-500">请选择已创建的品牌；若暂无品牌，请先前往品牌管理创建。</p>
+                                            <div id="legacyBrandNotice" class="mt-3 hidden rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700"></div>
+                                        </div>
+                                        <div id="selectedBrandPanel" class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <p class="text-sm font-semibold text-slate-700">当前品牌</p>
+                                                <span id="selectedBrandBadge" class="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600">未选择</span>
+                                            </div>
+                                            <p id="selectedBrandName" class="mt-4 text-base font-bold text-slate-800">暂未绑定品牌</p>
+                                            <p id="selectedBrandMeta" class="mt-2 text-sm text-slate-500">保存后将使用所选品牌作为商品归属。</p>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                                    <div class="flex items-start justify-between gap-4">
+                                        <div>
+                                            <h3 class="text-lg font-bold text-slate-800">销售信息</h3>
+                                            <p class="mt-1 text-sm text-slate-500">维护成本、建议售价与库存，保证列表统计与展示准确。</p>
+                                        </div>
+                                        <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">Section 3</span>
+                                    </div>
+                                    <div class="mt-6 grid gap-5 md:grid-cols-5">
+                                        <div id="priceFieldContainer">
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">建议售价</label>
+                                            <input type="number" step="0.01" name="price" id="productPrice" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="0.0">
+                                        </div>
+                                        <div id="liveCostFieldContainer">
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">直播成本</label>
+                                            <input type="number" step="0.01" name="live_cost" id="productLiveCost" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="0.0">
+                                        </div>
+                                        <div id="agentCostFieldContainer">
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">代理成本</label>
+                                            <input type="number" step="0.01" name="agent_cost" id="productAgentCost" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="留空表示暂未设置">
+                                        </div>
+                                        <div id="singaporeCostFieldContainer">
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">新加坡成本</label>
+                                            <input type="number" step="0.01" name="singapore_cost" id="productSingaporeCost" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="留空表示暂未设置">
+                                        </div>
+                                        <div id="stockFieldContainer">
+                                            <label class="mb-1 block text-sm font-bold text-slate-700">库存</label>
+                                            <input type="number" name="stock" id="productStock" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" placeholder="0">
+                                        </div>
+                                    </div>
+                                    <!-- 定制价输入框 -->
+                                    <div id="customPricingSection" class="hidden mt-6 pt-6 border-t border-slate-100">
+                                        <div class="flex items-center gap-2 mb-4">
+                                            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                            </div>
+                                            <h4 class="text-sm font-bold text-slate-800">定制成本设定</h4>
+                                        </div>
+                                        <div class="grid gap-5 md:grid-cols-2">
+                                            <div class="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-4">
+                                                <label class="mb-1 block text-sm font-bold text-emerald-800">为此客户设定成本</label>
+                                                <p class="text-xs text-emerald-600 mb-3">正在为 <span id="pricingCustomerName" class="font-bold underline"></span> 设定独立成本。</p>
+                                                <div class="relative">
+                                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-600 font-bold">RM</span>
+                                                    <input type="number" step="0.01" name="custom_price" id="productCustomPrice" class="w-full pl-12 pr-4 py-3 rounded-xl border border-emerald-200 bg-white text-sm font-bold text-emerald-700 outline-none transition-all focus:ring-4 focus:ring-emerald-500/10" placeholder="留空则不设定定制成本">
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center text-xs text-slate-500 italic px-2">
+                                                <p>设定后，该客户在浏览系统时将看到此定制成本。留空将自动恢复为全局配置。</p>
+                                            </div>
+                                        </div>
+                                        <div class="grid gap-5 md:grid-cols-2 mt-4">
+                                            <div class="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-4">
+                                                <label class="mb-1 block text-sm font-bold text-emerald-800">开始时间 (可选)</label>
+                                                <input type="datetime-local" id="productCustomStartTime" class="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-white text-sm font-medium text-emerald-700 outline-none transition-all focus:ring-4 focus:ring-emerald-500/10">
+                                            </div>
+                                            <div class="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-4">
+                                                <label class="mb-1 block text-sm font-bold text-emerald-800">结束时间 (可选)</label>
+                                                <input type="datetime-local" id="productCustomEndTime" class="w-full px-4 py-3 rounded-xl border border-emerald-200 bg-white text-sm font-medium text-emerald-700 outline-none transition-all focus:ring-4 focus:ring-emerald-500/10">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+
+                            <div class="space-y-6 xl:sticky xl:top-6 self-start">
+                                <section id="imageInfoSection" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                                    <div class="flex items-start justify-between gap-4">
+                                        <div>
+                                            <h3 class="text-lg font-bold text-slate-800">图片信息</h3>
+                                            <p class="mt-1 text-sm text-slate-500">保留原有上传、移除与大图预览流程。</p>
+                                        </div>
+                                        <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">Section 4</span>
+                                    </div>
+                                    <div class="mt-6 space-y-3">
+                                        <label class="block text-sm font-bold text-slate-700">商品图片</label>
+                                        <div id="uploadDropzone" class="flex min-h-[220px] w-full cursor-pointer items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 transition-all hover:bg-slate-100">
+                                            <div id="imagePreviewEmpty" class="text-center">
+                                                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+                                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                                </div>
+                                                <p class="text-sm font-semibold text-slate-700">点击上传商品图片</p>
+                                                <p class="mt-1 text-xs text-slate-500">支持 PNG、JPG、JPEG、GIF、WEBP，最大 5MB</p>
+                                            </div>
+                                            <img id="imagePreview" class="hidden h-56 w-full cursor-zoom-in rounded-2xl border border-slate-200 object-cover" alt="商品图片预览">
+                                        </div>
+                                        <input type="file" id="productImageFile" accept=".png,.jpg,.jpeg,.gif,.webp" class="hidden">
+                                        <div class="flex items-center justify-between">
+                                            <p id="uploadStatus" class="text-xs text-slate-500">未上传图片</p>
+                                            <button type="button" id="removeImageBtn" class="hidden text-sm font-medium text-red-500 transition-colors hover:text-red-600">移除图片</button>
+                                        </div>
+                                        <p class="text-xs text-slate-400">上传后会自动压缩，点击图片可放大预览，保存商品时将直接使用当前图片。</p>
+                                    </div>
+                                </section>
+
+                                <section id="pdfInfoSection" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                                    <div class="flex items-start justify-between gap-4">
+                                        <div>
+                                            <h3 class="text-lg font-bold text-slate-800">附件资料</h3>
+                                            <p class="mt-1 text-sm text-slate-500">支持上传产品说明书、宣传册或 ZIP 压缩包等大文件。</p>
+                                        </div>
+                                        <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">Section 5</span>
+                                    </div>
+                                    <div class="mt-6 space-y-3">
+                                        <label class="block text-sm font-bold text-slate-700">文档附件 (PDF/ZIP)</label>
+                                        <div id="pdfUploadDropzone" class="flex min-h-[160px] w-full cursor-pointer items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 transition-all hover:bg-slate-100">
+                                            <div id="pdfPreviewEmpty" class="text-center">
+                                                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100 text-red-600">
+                                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                                                </div>
+                                                <p class="text-sm font-semibold text-slate-700">点击上传附件资料</p>
+                                                <p class="mt-1 text-xs text-slate-500">支持 PDF/ZIP/RAR 格式，最大 60MB</p>
+                                            </div>
+                                            <div id="pdfPreviewLoaded" class="hidden text-center">
+                                                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
+                                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                                </div>
+                                                <p id="pdfNameDisplay" class="text-sm font-semibold text-slate-700">已上传附件</p>
+                                                <a id="pdfDownloadLink" href="#" target="_blank" class="mt-1 inline-block text-xs text-blue-600 hover:underline">点击查看/下载文件</a>
+                                            </div>
+                                        </div>
+                                        <input type="file" id="productPdfFile" accept=".pdf,.zip,.rar,.7z,.zil" class="hidden">
+                                         <input type="hidden" name="pdf_url" id="productPdfUrl">
+                                         <input type="hidden" name="pdf_name" id="productPdfName">
+                                         <div class="flex items-center justify-between">
+                                            <p id="pdfUploadStatus" class="text-xs text-slate-500">未上传附件</p>
+                                            <button type="button" id="removePdfBtn" class="hidden text-sm font-medium text-red-500 transition-colors hover:text-red-600">移除附件</button>
+                                        </div>
+                                        <!-- 上传进度条 -->
+                                        <div id="pdfUploadProgressContainer" class="hidden mt-2">
+                                            <div class="w-full bg-slate-200 rounded-full h-2.5">
+                                                <div id="pdfUploadProgressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                            </div>
+                                        </div>
+                                        <p class="text-xs text-slate-400">客户在商品列表可直接下载该附件文件。</p>
+                                    </div>
+                                </section>
+                                <section id="saveHintSection" class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                                    <p class="text-sm font-semibold text-slate-700">保存提示</p>
+                                    <p class="mt-2 text-sm text-slate-500">提交前请确认品牌绑定、售价和图片状态无误，保存后会返回商品列表。</p>
+                                </section>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-end space-x-3 rounded-3xl border border-slate-200 bg-white px-6 py-4 shadow-sm">
+                            <button type="button" id="cancelBtn" class="rounded-xl border border-slate-300 bg-white px-6 py-2.5 font-bold text-slate-700 transition-all duration-200 hover:bg-slate-50">
+                                取消
+                            </button>
+                            <button type="submit" class="rounded-xl bg-blue-600 px-6 py-2.5 font-bold text-white transition-all duration-200 hover:bg-blue-700 shadow-lg shadow-blue-600/20">
+                                保存商品
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="imagePreviewModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-6">
+        <div class="relative max-w-4xl w-full flex items-center justify-center">
+            <button type="button" id="closeImagePreviewModal" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/90 text-slate-700 hover:bg-white flex items-center justify-center shadow-lg transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <img id="imagePreviewModalImage" class="max-h-[80vh] w-auto max-w-full rounded-2xl shadow-2xl border border-white/20" alt="商品图片大图预览">
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        const initProductForm = async () => {
+            if (!(localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'))) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('id');
+            const pricingCustomerId = urlParams.get('customer_id');
+
+            // 定价模式相关
+            const customPricingSection = document.getElementById('customPricingSection');
+            const pricingCustomerNameSpan = document.getElementById('pricingCustomerName');
+            const productCustomPriceInput = document.getElementById('productCustomPrice');
+            const productCustomStartTimeInput = document.getElementById('productCustomStartTime');
+            const productCustomEndTimeInput = document.getElementById('productCustomEndTime');
+
+            const pageTitle = document.getElementById('pageTitle');
+            const pageSubtitle = document.getElementById('pageSubtitle');
+            const form = document.getElementById('productForm');
+            const imageUrlInput = document.getElementById('productImageUrl');
+            const imageFileInput = document.getElementById('productImageFile');
+            const uploadDropzone = document.getElementById('uploadDropzone');
+            const imagePreview = document.getElementById('imagePreview');
+            const imagePreviewEmpty = document.getElementById('imagePreviewEmpty');
+            const uploadStatus = document.getElementById('uploadStatus');
+            const removeImageBtn = document.getElementById('removeImageBtn');
+
+            const pdfUrlInput = document.getElementById('productPdfUrl');
+             const pdfNameInput = document.getElementById('productPdfName');
+             const pdfFileInput = document.getElementById('productPdfFile');
+            const pdfUploadDropzone = document.getElementById('pdfUploadDropzone');
+            const pdfPreviewEmpty = document.getElementById('pdfPreviewEmpty');
+            const pdfPreviewLoaded = document.getElementById('pdfPreviewLoaded');
+            const pdfNameDisplay = document.getElementById('pdfNameDisplay');
+            const pdfDownloadLink = document.getElementById('pdfDownloadLink');
+            const pdfUploadStatus = document.getElementById('pdfUploadStatus');
+            const pdfUploadProgressContainer = document.getElementById('pdfUploadProgressContainer');
+            const pdfUploadProgressBar = document.getElementById('pdfUploadProgressBar');
+            const removePdfBtn = document.getElementById('removePdfBtn');
+
+            const imagePreviewModal = document.getElementById('imagePreviewModal');
+            const imagePreviewModalImage = document.getElementById('imagePreviewModalImage');
+            const closeImagePreviewModal = document.getElementById('closeImagePreviewModal');
+            const brandSelect = document.getElementById('productBrandId');
+            const brandSelectStatus = document.getElementById('brandSelectStatus');
+            const legacyBrandNotice = document.getElementById('legacyBrandNotice');
+            const backBtn = document.getElementById('backBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+            const selectedBrandBadge = document.getElementById('selectedBrandBadge');
+            const selectedBrandName = document.getElementById('selectedBrandName');
+            const selectedBrandMeta = document.getElementById('selectedBrandMeta');
+
+            if (pricingCustomerId) {
+                customPricingSection.classList.remove('hidden');
+                
+                // 定价模式 UI 优化
+                const formDescriptionSection = document.getElementById('formDescriptionSection');
+                const formStatsSection = document.getElementById('formStatsSection');
+                const pricingProductDisplay = document.getElementById('pricingProductDisplay');
+                const baseInfoSection = document.getElementById('baseInfoSection');
+                const brandInfoSection = document.getElementById('brandInfoSection');
+                const imageInfoSection = document.getElementById('imageInfoSection');
+                const pdfInfoSection = document.getElementById('pdfInfoSection');
+                const saveHintSection = document.getElementById('saveHintSection');
+                const priceFieldContainer = document.getElementById('priceFieldContainer');
+                const costFieldContainer = document.getElementById('costFieldContainer');
+                const stockFieldContainer = document.getElementById('stockFieldContainer');
+
+                if (formDescriptionSection) formDescriptionSection.classList.add('hidden');
+                if (formStatsSection) formStatsSection.classList.add('hidden');
+                if (pricingProductDisplay) pricingProductDisplay.classList.remove('hidden');
+                if (baseInfoSection) baseInfoSection.classList.add('hidden');
+                if (brandInfoSection) brandInfoSection.classList.add('hidden');
+                if (imageInfoSection) imageInfoSection.classList.add('hidden');
+                if (pdfInfoSection) pdfInfoSection.classList.add('hidden');
+                if (saveHintSection) saveHintSection.classList.add('hidden');
+                if (priceFieldContainer) priceFieldContainer.classList.add('hidden');
+                if (costFieldContainer) costFieldContainer.classList.add('hidden');
+                if (stockFieldContainer) stockFieldContainer.classList.add('hidden');
+
+                // 加载客户名称
+                fetch('/api/customers')
+                    .then(res => res.json())
+                    .then(customers => {
+                        const customer = customers.find(c => String(c.id) === pricingCustomerId);
+                        if (customer) {
+                            pricingCustomerNameSpan.textContent = customer.company_name;
+                        }
+                    })
+                    .catch(err => console.error('Failed to load customer name:', err));
+            }
+
+            let isUploadingImage = false;
+            let isRemovingImage = false;
+            let isUploadingPdf = false;
+            let isRemovingPdf = false;
+            let brands = [];
+            let legacyBrandValue = '';
+            
+            let pendingImageFile = null;
+            let pendingPdfFile = null;
+
+            const redirectToProducts = () => {
+                let url = 'products.html';
+                if (pricingCustomerId) {
+                    url += `?customer_id=${pricingCustomerId}&customer_name=${encodeURIComponent(pricingCustomerNameSpan.textContent)}`;
+                }
+                window.location.href = url;
+            };
+
+            backBtn.addEventListener('click', redirectToProducts);
+            cancelBtn.addEventListener('click', redirectToProducts);
+
+            const normalizeValue = (value) => String(value || '').trim().toLowerCase();
+
+            const setBrandPanelState = (config) => {
+                selectedBrandBadge.textContent = config.badgeText;
+                selectedBrandBadge.className = config.badgeClassName;
+                selectedBrandName.textContent = config.nameText;
+                selectedBrandMeta.textContent = config.metaText;
+                brandSelectStatus.textContent = config.helperText;
+                brandSelectStatus.className = config.helperClassName;
+            };
+
+            const getSelectedBrand = () => brands.find((brand) => String(brand.id) === brandSelect.value);
+
+            const updateBrandSelectionState = () => {
+                const selectedBrand = getSelectedBrand();
+
+                if (selectedBrand) {
+                    const isInactive = selectedBrand.status === 'inactive';
+                    setBrandPanelState({
+                        badgeText: isInactive ? '已停用' : '已绑定',
+                        badgeClassName: isInactive
+                            ? 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700'
+                            : 'rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700',
+                        nameText: selectedBrand.name,
+                        metaText: isInactive ? '该品牌当前为停用状态，历史商品仍可继续编辑与保存。' : '保存后会以该品牌主数据作为商品归属。',
+                        helperText: isInactive ? '当前选择的是停用品牌，请确认是否仍需保留该绑定。' : '品牌已选择完成，可继续填写其他信息。',
+                        helperClassName: isInactive ? 'mt-2 text-xs text-amber-600' : 'mt-2 text-xs text-emerald-600'
+                    });
+                    return;
+                }
+
+                if (legacyBrandValue) {
+                    setBrandPanelState({
+                        badgeText: '待迁移',
+                        badgeClassName: 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700',
+                        nameText: legacyBrandValue,
+                        metaText: '这是历史商品中的品牌文本，尚未匹配到品牌主数据。',
+                        helperText: '请先从下拉中重新选择已有品牌，未完成映射时不能直接保存。',
+                        helperClassName: 'mt-2 text-xs text-amber-600'
+                    });
+                    legacyBrandNotice.textContent = `检测到历史品牌“${legacyBrandValue}”尚未映射到品牌主数据，请优先在品牌管理中整理后再重新绑定。`;
+                    legacyBrandNotice.classList.remove('hidden');
+                    return;
+                }
+
+                legacyBrandNotice.classList.add('hidden');
+                setBrandPanelState({
+                    badgeText: brands.length ? '未选择' : '暂无品牌',
+                    badgeClassName: 'rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600',
+                    nameText: brands.length ? '暂未绑定品牌' : '请先创建品牌',
+                    metaText: brands.length ? '保存后将使用所选品牌作为商品归属。' : '当前没有可选品牌，请前往品牌管理创建后再绑定。',
+                    helperText: brands.length ? '请选择已创建的品牌；若暂无品牌，请先前往品牌管理创建。' : '暂无可选品牌，请先前往品牌管理创建品牌。',
+                    helperClassName: 'mt-2 text-xs text-slate-500'
+                });
+            };
+
+            const renderBrandOptions = () => {
+                const options = ['<option value="">不绑定品牌</option>'];
+                brands.forEach((brand) => {
+                    const suffix = brand.status === 'inactive' ? '（已停用）' : '';
+                    options.push(`<option value="${brand.id}">${brand.name}${suffix}</option>`);
+                });
+                brandSelect.innerHTML = options.join('');
+                brandSelect.disabled = brands.length === 0;
+                updateBrandSelectionState();
+            };
+
+            const syncBrandSelection = (product = null) => {
+                legacyBrandValue = '';
+                legacyBrandNotice.classList.add('hidden');
+
+                if (!product) {
+                    brandSelect.value = '';
+                    updateBrandSelectionState();
+                    return;
+                }
+
+                let matchedBrand = null;
+                if (product.brand_id) {
+                    matchedBrand = brands.find((brand) => String(brand.id) === String(product.brand_id)) || null;
+                }
+                if (!matchedBrand && product.brand) {
+                    matchedBrand = brands.find((brand) => normalizeValue(brand.name) === normalizeValue(product.brand)) || null;
+                }
+
+                if (matchedBrand) {
+                    brandSelect.value = String(matchedBrand.id);
+                } else {
+                    brandSelect.value = '';
+                    legacyBrandValue = product.brand || '';
+                }
+
+                updateBrandSelectionState();
+            };
+
+            const loadBrands = async () => {
+                const res = await fetch('/api/brands');
+                const result = await res.json();
+                if (!res.ok) {
+                    throw new Error(result.message || '获取品牌列表失败');
+                }
+                brands = Array.isArray(result) ? result : [];
+                renderBrandOptions();
+            };
+
+            const setImagePreview = (url) => {
+                if (url) {
+                    imagePreview.src = url;
+                    imagePreview.classList.remove('hidden');
+                    imagePreviewEmpty.classList.add('hidden');
+                    removeImageBtn.classList.remove('hidden');
+                } else {
+                    imagePreview.src = '';
+                    imagePreview.classList.add('hidden');
+                    imagePreviewEmpty.classList.remove('hidden');
+                    removeImageBtn.classList.add('hidden');
+                }
+            };
+
+            const clearImageState = (message = '未上传图片') => {
+                imageUrlInput.value = '';
+                uploadStatus.textContent = message;
+                setImagePreview('');
+            };
+
+            const setPdfPreview = (url, originalName = null) => {
+                if (url) {
+                    const filename = originalName || url.split('/').pop();
+                    pdfNameDisplay.textContent = filename;
+                    pdfDownloadLink.href = url;
+                    pdfPreviewLoaded.classList.remove('hidden');
+                    pdfPreviewEmpty.classList.add('hidden');
+                    removePdfBtn.classList.remove('hidden');
+                } else {
+                    pdfPreviewLoaded.classList.add('hidden');
+                    pdfPreviewEmpty.classList.remove('hidden');
+                    removePdfBtn.classList.add('hidden');
+                }
+            };
+
+            const clearPdfState = (message = '未上传附件') => {
+                pdfUrlInput.value = '';
+                if (pdfNameInput) pdfNameInput.value = '';
+                pdfUploadStatus.textContent = message;
+                setPdfPreview('');
+            };
+
+            const getUploadSuccessStatus = (compressed) => compressed
+                ? '图片已压缩上传，可点击预览大图'
+                : '图片上传成功，可点击预览大图';
+
+            const getUploadSuccessToast = (compressed) => compressed
+                ? '图片已压缩上传，预览和保存可正常使用'
+                : '图片上传成功，预览和保存可正常使用';
+
+            const uploadImage = async (file) => {
+                const formData = new FormData();
+                formData.append('image', file);
+                isUploadingImage = true;
+                uploadStatus.textContent = `正在上传 ${file.name}...`;
+
+                try {
+                    const res = await fetch('/api/products/upload-image', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await res.json();
+
+                    if (!res.ok) {
+                        uploadStatus.textContent = result.message || '图片上传失败';
+                        if (window.Toast) window.Toast.error(result.message || '图片上传失败');
+                        return false;
+                    }
+
+                    imageUrlInput.value = result.image_url;
+                    setImagePreview(result.image_url);
+                    const successStatus = getUploadSuccessStatus(Boolean(result.compressed));
+                    const successToast = getUploadSuccessToast(Boolean(result.compressed));
+                    uploadStatus.textContent = successStatus;
+                    if (window.Toast) window.Toast.success(successToast);
+                    return true;
+                } catch (error) {
+                    uploadStatus.textContent = '图片上传失败';
+                    if (window.Toast) window.Toast.error('图片上传失败');
+                    return false;
+                } finally {
+                    isUploadingImage = false;
+                }
+            };
+
+            uploadDropzone.addEventListener('click', () => {
+                if (!imageUrlInput.value) {
+                    imageFileInput.click();
+                }
+            });
+
+            imageFileInput.addEventListener('change', (event) => {
+                const [file] = event.target.files;
+                if (!file) return;
+                pendingImageFile = file;
+                setImagePreview(URL.createObjectURL(file));
+                uploadStatus.textContent = '已选择图片，等待保存...';
+            });
+
+            const uploadPdf = async (file) => {
+                const formData = new FormData();
+                formData.append('pdf', file);
+                isUploadingPdf = true;
+                pdfUploadStatus.textContent = `正在上传 ${file.name} (0%)...`;
+                
+                // 显示进度条
+                pdfUploadProgressContainer.classList.remove('hidden');
+                pdfUploadProgressBar.style.width = '0%';
+
+                return new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/api/products/upload-pdf', true);
+
+                    xhr.upload.onprogress = (event) => {
+                        if (event.lengthComputable) {
+                            const percentComplete = Math.round((event.loaded / event.total) * 100);
+                            pdfUploadStatus.textContent = `正在上传 ${file.name} (${percentComplete}%)...`;
+                            pdfUploadProgressBar.style.width = `${percentComplete}%`;
+                        }
+                    };
+
+                    xhr.onload = () => {
+                        isUploadingPdf = false;
+                        pdfUploadProgressContainer.classList.add('hidden');
+                        pdfUploadProgressBar.style.width = '0%';
+
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            try {
+                                const result = JSON.parse(xhr.responseText);
+                                pdfUrlInput.value = result.pdf_url;
+                                if (pdfNameInput) pdfNameInput.value = result.original_name;
+                                setPdfPreview(result.pdf_url, result.original_name);
+                                pdfUploadStatus.textContent = '附件上传成功';
+                                if (window.Toast) window.Toast.success('附件上传成功');
+                                resolve(true);
+                            } catch (e) {
+                                pdfUploadStatus.textContent = '附件上传失败: 解析响应失败';
+                                if (window.Toast) window.Toast.error('附件上传失败');
+                                resolve(false);
+                            }
+                        } else {
+                            try {
+                                const result = JSON.parse(xhr.responseText);
+                                pdfUploadStatus.textContent = result.message || '附件上传失败';
+                                if (window.Toast) window.Toast.error(result.message || '附件上传失败');
+                            } catch (e) {
+                                pdfUploadStatus.textContent = '附件上传失败';
+                                if (window.Toast) window.Toast.error('附件上传失败');
+                            }
+                            resolve(false);
+                        }
+                    };
+
+                    xhr.onerror = () => {
+                        isUploadingPdf = false;
+                        pdfUploadProgressContainer.classList.add('hidden');
+                        pdfUploadProgressBar.style.width = '0%';
+                        
+                        pdfUploadStatus.textContent = '附件上传失败: 网络错误';
+                        if (window.Toast) window.Toast.error('附件上传失败: 网络错误');
+                        resolve(false);
+                    };
+
+                    xhr.send(formData);
+                });
+            };
+
+            pdfUploadDropzone.addEventListener('click', (e) => {
+                if (e.target === pdfDownloadLink) return;
+                // 当本地没有选中待上传的文件且之前也没上传成功时才弹窗
+                if (!pdfUrlInput.value && !pendingPdfFile) {
+                    pdfFileInput.click();
+                }
+            });
+
+            pdfFileInput.addEventListener('change', (event) => {
+                const [file] = event.target.files;
+                if (!file) return;
+                pendingPdfFile = file;
+                pdfNameDisplay.textContent = file.name;
+                pdfDownloadLink.href = '#';
+                pdfPreviewLoaded.classList.remove('hidden');
+                pdfPreviewEmpty.classList.add('hidden');
+                removePdfBtn.classList.remove('hidden');
+                pdfUploadStatus.textContent = '已选择附件，等待保存...';
+            });
+
+            removeImageBtn.addEventListener('click', () => {
+                pendingImageFile = null;
+                imageFileInput.value = '';
+                clearImageState('未上传图片');
+            });
+
+            removePdfBtn.addEventListener('click', () => {
+                pendingPdfFile = null;
+                pdfFileInput.value = '';
+                clearPdfState('未上传附件');
+            });
+
+            imagePreview.addEventListener('error', () => {
+                uploadStatus.textContent = '图片加载失败';
+                setImagePreview('');
+            });
+
+            imagePreview.addEventListener('click', (event) => {
+                event.stopPropagation();
+                if (!imagePreview.src) return;
+                imagePreviewModalImage.src = imagePreview.src;
+                imagePreviewModal.classList.remove('hidden');
+                imagePreviewModal.classList.add('flex');
+            });
+
+            closeImagePreviewModal.addEventListener('click', () => {
+                imagePreviewModal.classList.add('hidden');
+                imagePreviewModal.classList.remove('flex');
+                imagePreviewModalImage.src = '';
+            });
+
+            imagePreviewModal.addEventListener('click', (event) => {
+                if (event.target === imagePreviewModal) {
+                    closeImagePreviewModal.click();
+                }
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && imagePreviewModal.classList.contains('flex')) {
+                    closeImagePreviewModal.click();
+                }
+            });
+
+            brandSelect.addEventListener('change', () => {
+                legacyBrandValue = '';
+                legacyBrandNotice.classList.add('hidden');
+                updateBrandSelectionState();
+            });
+
+            try {
+                await loadBrands();
+            } catch (error) {
+                brandSelect.innerHTML = '<option value="">品牌加载失败</option>';
+                brandSelect.disabled = true;
+                setBrandPanelState({
+                    badgeText: '加载失败',
+                    badgeClassName: 'rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700',
+                    nameText: '无法获取品牌列表',
+                    metaText: '请稍后刷新页面，或前往品牌管理确认品牌接口状态。',
+                    helperText: error.message || '获取品牌列表失败',
+                    helperClassName: 'mt-2 text-xs text-red-600'
+                });
+                if (window.Toast) window.Toast.error(error.message || '获取品牌列表失败');
+            }
+
+            if (productId) {
+                pageTitle.textContent = '编辑商品';
+                pageSubtitle.textContent = '更新商品资料时会自动回填当前品牌、售价、库存与图片信息';
+                try {
+                    const fetchUrl = pricingCustomerId 
+                        ? `/api/products/${productId}?customer_id=${pricingCustomerId}`
+                        : `/api/products/${productId}`;
+                    const res = await fetch(fetchUrl);
+                    if (res.ok) {
+                        const product = await res.json();
+                        document.getElementById('productId').value = product.id;
+                        document.getElementById('productName').value = product.name;
+                        
+                        // 在定价模式下更新显示名称
+                        const displayProductName = document.getElementById('displayProductName');
+                        if (displayProductName) displayProductName.textContent = product.name;
+
+                        document.getElementById('productSKU').value = product.sku || '';
+                        document.getElementById('productBarcode').value = product.barcode || '';
+                        imageUrlInput.value = product.image_url || '';
+                        setImagePreview(product.image_url || '');
+                        uploadStatus.textContent = product.image_url ? '已加载当前图片' : '未上传图片';
+                        
+                        pdfUrlInput.value = product.pdf_url || '';
+                        if (pdfNameInput) pdfNameInput.value = product.pdf_name || '';
+                        setPdfPreview(product.pdf_url || '', product.pdf_name || null);
+                        pdfUploadStatus.textContent = product.pdf_url ? '已加载当前附件' : '未上传附件';
+
+                        document.getElementById('productExpiryDate').value = product.expiry_date || '';
+                        
+                        document.getElementById('productLiveCost').value = product.live_cost ?? product.original_cost ?? product.cost ?? '';
+                        document.getElementById('productAgentCost').value = product.agent_cost ?? '';
+                        document.getElementById('productSingaporeCost').value = product.singapore_cost ?? '';
+                        document.getElementById('productPrice').value = product.price;
+                        document.getElementById('productStock').value = product.stock;
+                        document.getElementById('productStatus').value = product.status;
+                        
+                        // 定制成本回填
+                        if (pricingCustomerId && product.custom_price !== undefined) {
+                            productCustomPriceInput.value = product.custom_price || '';
+                            if (product.start_time) {
+                                productCustomStartTimeInput.value = product.start_time.replace(' ', 'T');
+                            }
+                            if (product.end_time) {
+                                productCustomEndTimeInput.value = product.end_time.replace(' ', 'T');
+                            }
+                        }
+                        
+                        syncBrandSelection(product);
+                    } else {
+                        if (window.Toast) window.Toast.error('获取商品信息失败');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    if (window.Toast) window.Toast.error('获取商品信息失败');
+                }
+            } else {
+                syncBrandSelection();
+            }
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                if (isUploadingImage || isRemovingImage || isUploadingPdf || isRemovingPdf) {
+                    if (window.Toast) window.Toast.error('文件处理中，请稍候');
+                    return;
+                }
+
+                // 优先处理暂存文件上传
+                if (pendingImageFile) {
+                    const success = await uploadImage(pendingImageFile);
+                    if (!success) return; // 如果上传失败则中止保存
+                    pendingImageFile = null; // 成功后清除暂存
+                }
+
+                if (pendingPdfFile) {
+                    const success = await uploadPdf(pendingPdfFile);
+                    if (!success) return; // 如果上传失败则中止保存
+                    pendingPdfFile = null; // 成功后清除暂存
+                }
+
+                const id = document.getElementById('productId').value;
+                const selectedBrand = getSelectedBrand();
+                if (legacyBrandValue && !selectedBrand) {
+                    if (window.Toast) window.Toast.error('请先将历史品牌映射到已有品牌后再保存');
+                    return;
+                }
+                const data = {
+                    name: document.getElementById('productName').value,
+                    sku: document.getElementById('productSKU').value,
+                    brand_id: selectedBrand ? Number(selectedBrand.id) : null,
+                    brand: selectedBrand ? selectedBrand.name : legacyBrandValue,
+                    barcode: document.getElementById('productBarcode').value,
+                    image_url: imageUrlInput.value,
+                    pdf_url: pdfUrlInput.value,
+                    pdf_name: pdfNameInput ? pdfNameInput.value : '',
+                    expiry_date: document.getElementById('productExpiryDate').value,
+                    live_cost: document.getElementById('productLiveCost').value ? parseFloat(document.getElementById('productLiveCost').value) : null,
+                    agent_cost: document.getElementById('productAgentCost').value ? parseFloat(document.getElementById('productAgentCost').value) : null,
+                    singapore_cost: document.getElementById('productSingaporeCost').value ? parseFloat(document.getElementById('productSingaporeCost').value) : null,
+                    price: parseFloat(document.getElementById('productPrice').value),
+                    stock: parseInt(document.getElementById('productStock').value, 10),
+                    status: document.getElementById('productStatus').value
+                };
+
+                const url = id ? `/api/products/${id}` : '/api/products';
+                const method = id ? 'PUT' : 'POST';
+
+                try {
+                    const res = await fetch(url, {
+                        method,
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    const result = await res.json();
+                    if (res.ok) {
+                        // 如果在定价模式，保存定制成本
+                        if (pricingCustomerId) {
+                            const customPrice = productCustomPriceInput.value.trim() === '' ? null : parseFloat(productCustomPriceInput.value);
+                            const pricingUrl = `/api/customers/${pricingCustomerId}/pricing`;
+                            
+                            try {
+                                if (customPrice === null) {
+                                    // 删除
+                                    await fetch(`${pricingUrl}/${id || result.product.id}`, { method: 'DELETE' });
+                                } else {
+                                    // 更新
+                                    await fetch(pricingUrl, {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ 
+                                            product_id: id || result.product.id, 
+                                            custom_price: customPrice,
+                                            start_time: productCustomStartTimeInput.value || null,
+                                            end_time: productCustomEndTimeInput.value || null
+                                        })
+                                    });
+                                }
+                            } catch (pricingErr) {
+                                console.error('Failed to save custom price:', pricingErr);
+                                if (window.Toast) window.Toast.error('基本信息已保存，但定制成本保存失败');
+                            }
+                        }
+
+                        if (window.Toast) window.Toast.success(result.message);
+                        setTimeout(() => {
+                            redirectToProducts();
+                        }, 1000);
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message);
+                    }
+                } catch (err) {
+                    if (window.Toast) window.Toast.error('操作失败');
+                }
+            });
+        };
+
+        initProductForm();
+        })();
+    </script>
+</body>
+</html>

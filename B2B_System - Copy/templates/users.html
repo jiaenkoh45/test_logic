@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="turbo-cache-control" content="no-cache">
+    <title>B2B系统 - 用户管理</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+    <style>
+        .glass-modal {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- 使用自定义组件加载侧边栏 -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            
+            <!-- 使用自定义组件加载顶部导航栏 -->
+            <b2b-header title="用户管理"></b2b-header>
+
+            <!-- 主内容区 -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <div class="mb-6 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">用户管理</h2>
+                        <p class="text-sm text-gray-500 mt-1">在这里管理您的系统用户和权限。</p>
+                    </div>
+                    <button id="addUserBtn" class="flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all duration-200 shadow-sm">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                        新增用户
+                    </button>
+                </div>
+
+                <!-- 用户列表表格 -->
+                <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-gray-50 border-b border-gray-100">
+                                <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">用户</th>
+                                <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">角色</th>
+                                <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">状态</th>
+                                <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">注册时间</th>
+                                <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody" class="divide-y divide-gray-100">
+                            <!-- 数据将通过 JS 动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 添加用户模态框 -->
+    <div id="addUserModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-md rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-800">新增用户</h3>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="addUserForm" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">用户名</label>
+                    <input type="text" name="username" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入用户名">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">登录密码</label>
+                    <input type="password" name="password" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入至少6位密码">
+                </div>
+                <div class="pt-2">
+                    <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all duration-200 shadow-lg shadow-blue-600/20">
+                        确认添加
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑用户模态框 -->
+    <div id="editUserModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-md rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-800">编辑用户</h3>
+                <button id="closeEditModalBtn" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="editUserForm" class="p-6 space-y-4">
+                <input type="hidden" name="id">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">用户名</label>
+                    <input type="text" name="username" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入用户名">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">重置密码 (留空则不修改)</label>
+                    <input type="password" name="password" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="请输入新密码">
+                </div>
+                <div class="pt-2">
+                    <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all duration-200 shadow-lg shadow-blue-600/20">
+                        保存修改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 权限管理模态框 -->
+    <div id="permissionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-md rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800">权限管理</h3>
+                    <p class="text-xs text-gray-500 mt-0.5" id="permissionUserLabel"></p>
+                </div>
+                <button id="closePermissionModalBtn" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="permissionForm" class="p-6 space-y-4">
+                <input type="hidden" name="id">
+                <input type="hidden" name="username">
+                <div class="space-y-3">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">选择可见模块</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="dashboard" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">仪表盘</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="package" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">营销中心</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="products" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">商品中心</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="brands" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">品牌管理</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="accounts" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">注册账户</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="orders" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">订单管理</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="customers" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">顾客列表</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="payments" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">收款管理</span>
+                        </label>
+                        <label class="flex items-center p-3 rounded-xl border border-gray-100 hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                            <input type="checkbox" name="permissions" value="settings" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700 group-hover:text-blue-600">系统设置</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="pt-4">
+                    <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all duration-200 shadow-lg shadow-blue-600/20">
+                        保存权限设置
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        const isUsersPage = () => window.location.pathname === '/users.html' || window.location.pathname === '/users';
+
+        const setModalOpen = (modalEl, open) => {
+            if (!modalEl) return;
+            modalEl.style.removeProperty('display');
+            if (open) {
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+            } else {
+                modalEl.classList.add('hidden');
+                modalEl.classList.remove('flex');
+            }
+            const contentEl = modalEl.querySelector('.glass-modal');
+            if (contentEl) {
+                contentEl.style.removeProperty('display');
+                contentEl.classList.remove('hidden');
+            }
+        };
+
+        const closeUsersOverlays = () => {
+            setModalOpen(document.getElementById('addUserModal'), false);
+            setModalOpen(document.getElementById('editUserModal'), false);
+            setModalOpen(document.getElementById('permissionModal'), false);
+            if (window.CustomConfirm?.forceClose) {
+                window.CustomConfirm.forceClose();
+            }
+        };
+
+        const initUsers = () => {
+            // 登录状态检查
+            const isLoggedIn = (localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'));
+            if (!isLoggedIn) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            const modal = document.getElementById('addUserModal');
+            const editModal = document.getElementById('editUserModal');
+            const permissionModal = document.getElementById('permissionModal');
+            const addBtn = document.getElementById('addUserBtn');
+            const closeBtn = document.getElementById('closeModalBtn');
+            const closeEditBtn = document.getElementById('closeEditModalBtn');
+            const closePermissionBtn = document.getElementById('closePermissionModalBtn');
+            const form = document.getElementById('addUserForm');
+            const editForm = document.getElementById('editUserForm');
+            const permissionForm = document.getElementById('permissionForm');
+            const userTableBody = document.getElementById('userTableBody');
+            const permissionUserLabel = document.getElementById('permissionUserLabel');
+            if (!modal || !editModal || !permissionModal || !addBtn || !closeBtn || !closeEditBtn || !closePermissionBtn || !form || !editForm || !permissionForm || !userTableBody || !permissionUserLabel) {
+                // 如果是 Turbo 预渲染，可能找不到 DOM，此时静默退出
+                return;
+            }
+            if (window.__usersPageAbort) {
+                window.__usersPageAbort.abort();
+            }
+            window.__usersPageAbort = new AbortController();
+            const { signal } = window.__usersPageAbort;
+
+            closeUsersOverlays();
+
+            // 预先清理可能重复绑定的事件（防止 Turbo render 重复）
+            let activeTableBody = document.getElementById('userTableBody');
+            if (activeTableBody) {
+                const newTableBody = activeTableBody.cloneNode(false);
+                activeTableBody.parentNode.replaceChild(newTableBody, activeTableBody);
+                activeTableBody = newTableBody;
+            } else {
+                activeTableBody = userTableBody;
+            }
+            
+            // 重新获取按钮以防在克隆或重新渲染中丢失
+            const currentAddBtn = document.getElementById('addUserBtn');
+            const currentModal = document.getElementById('addUserModal');
+            const currentEditModal = document.getElementById('editUserModal');
+            const currentPermissionModal = document.getElementById('permissionModal');
+            
+            // 解决 Tailwind UI 冲突导致的 Modal display 覆盖问题
+            // 移除旧的代码：if (currentModal) currentModal.style.display = ''; 
+            // 现在通过 CSS !important 来控制
+            
+            // 加载用户列表
+            const loadUsers = async () => {
+                try {
+                    const response = await fetch('/api/users');
+                    const users = await response.json();
+                    
+                    activeTableBody.innerHTML = '';
+                    users.forEach((user, index) => {
+                        const row = document.createElement('tr');
+                        row.className = 'hover:bg-gray-50/50 transition-colors';
+                        row.innerHTML = `
+                            <td class="px-6 py-4">
+                                <div class="flex items-center">
+                                    <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm">
+                                        ${user.username.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm font-bold text-gray-800">${user.username}</p>
+                                        <p class="text-xs text-gray-500">序号: ${index + 1}</p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="px-2 py-1 text-xs font-medium rounded-full bg-blue-50 text-blue-600">系统用户</span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="flex items-center text-xs font-medium text-green-600">
+                                    <span class="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                                    活跃
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-500">-</td>
+                            <td class="px-6 py-4 text-right">
+                                <button class="permission-btn text-gray-400 hover:text-green-600 transition-colors mr-3" data-id="${user.id}" data-username="${user.username}" data-permissions="${user.permissions || ''}">权限</button>
+                                <button class="edit-btn text-gray-400 hover:text-blue-600 transition-colors mr-3" data-id="${user.id}" data-username="${user.username}">编辑</button>
+                                <button class="delete-btn text-gray-400 hover:text-red-600 transition-colors" data-id="${user.id}" data-username="${user.username}">删除</button>
+                            </td>
+                        `;
+                        activeTableBody.appendChild(row);
+                    });
+
+                } catch (error) {
+                    console.error('Failed to load users:', error);
+                    if (window.Toast) window.Toast.error('获取用户列表失败');
+                }
+            };
+
+            // 删除用户逻辑
+            const handleDeleteUser = async (id, username) => {
+                if (id === '1') {
+                    if (window.Toast) window.Toast.error('主管理员账号不可删除');
+                    return;
+                }
+
+                if (window.CustomConfirm) {
+                    const result = await window.CustomConfirm.show(
+                        '确认删除',
+                        `您确定要删除用户 "${username}" 吗？此操作无法撤销。`,
+                        '确定删除'
+                    );
+                    if (!result) return;
+                } else if (!confirm(`确定要删除用户 "${username}" 吗？`)) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message);
+                        loadUsers();
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message);
+                    }
+                } catch (error) {
+                    console.error('Delete user error:', error);
+                    if (window.Toast) window.Toast.error('服务器错误');
+                }
+            };
+
+            // 编辑用户逻辑
+            const openEditModal = (id, username) => {
+                editForm.reset();
+                const idInput = editForm.querySelector('input[name="id"]');
+                if (idInput) idInput.value = id;
+                editForm.username.value = username;
+                editForm.password.value = '';
+                setModalOpen(editModal, true);
+            };
+
+            const closeEditModal = () => {
+                setModalOpen(editModal, false);
+                editForm.reset();
+            };
+
+            const btnCloseEdit = document.getElementById('closeEditModalBtn');
+            if (btnCloseEdit) btnCloseEdit.addEventListener('click', closeEditModal, { signal });
+            
+            // 点击遮罩层关闭编辑弹窗
+            const currentEditM = document.getElementById('editUserModal');
+            if (currentEditM) {
+                currentEditM.addEventListener('click', (e) => {
+                    if (e.target === currentEditM) closeEditModal();
+                }, { signal });
+            }
+
+            editForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id = editForm.querySelector('input[name="id"]')?.value || '';
+                const username = editForm.username.value;
+                const password = editForm.password.value;
+
+                try {
+                    const response = await fetch(`/api/users/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password })
+                    });
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message);
+                        closeEditModal();
+                        loadUsers();
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message);
+                    }
+                } catch (error) {
+                    console.error('Update user error:', error);
+                    if (window.Toast) window.Toast.error('服务器错误');
+                }
+            }, { signal });
+
+            // 权限管理逻辑
+            const openPermissionModal = (id, username, permissions) => {
+                permissionForm.reset();
+                const idInput = permissionForm.querySelector('input[name="id"]');
+                const usernameInput = permissionForm.querySelector('input[name="username"]');
+                if (idInput) idInput.value = id;
+                if (usernameInput) usernameInput.value = username;
+                permissionUserLabel.textContent = `正在为用户 "${username}" 分配权限`;
+                
+                // 重置复选框
+                const checkboxes = permissionForm.querySelectorAll('input[type="checkbox"]');
+                const permissionList = (permissions || '').split(',').filter(p => p);
+                
+                checkboxes.forEach(cb => {
+                    cb.checked = id === '1' ? true : permissionList.includes(cb.value);
+                    // ID 为 1 的用户不允许修改权限
+                    cb.disabled = (id === '1');
+                });
+
+                // ID 为 1 的用户保存按钮禁用
+                const submitBtn = permissionForm.querySelector('button[type="submit"]');
+                if (id === '1') {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    submitBtn.textContent = '主管理员拥有所有权限 (不可更改)';
+                } else {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    submitBtn.textContent = '保存权限设置';
+                }
+                setModalOpen(permissionModal, true);
+            };
+
+            const closePermissionModal = () => {
+                setModalOpen(permissionModal, false);
+                permissionForm.reset();
+            };
+
+            const btnClosePerm = document.getElementById('closePermissionModalBtn');
+            if (btnClosePerm) btnClosePerm.addEventListener('click', closePermissionModal, { signal });
+            
+            // 点击遮罩层关闭权限弹窗
+            const currentPermM = document.getElementById('permissionModal');
+            if (currentPermM) {
+                currentPermM.addEventListener('click', (e) => {
+                    if (e.target === currentPermM) closePermissionModal();
+                }, { signal });
+            }
+
+            permissionForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id = permissionForm.querySelector('input[name="id"]')?.value || '';
+                const username = permissionForm.querySelector('input[name="username"]')?.value || '';
+                const checkboxes = permissionForm.querySelectorAll('input[name="permissions"]:checked');
+                const permissions = Array.from(checkboxes).map(cb => cb.value).join(',');
+
+                try {
+                    const response = await fetch(`/api/users/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, permissions })
+                    });
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success('权限设置已更新');
+                        closePermissionModal();
+                        loadUsers();
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message);
+                    }
+                } catch (error) {
+                    console.error('Update permission error:', error);
+                    if (window.Toast) window.Toast.error('服务器错误');
+                }
+            }, { signal });
+
+            // 表格按钮事件委托
+            activeTableBody.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                
+                // 阻止事件冒泡和默认行为，避免干扰其他绑定
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const id = btn.getAttribute('data-id');
+                const username = btn.getAttribute('data-username');
+
+                if (btn.classList.contains('permission-btn')) {
+                    const permissions = btn.getAttribute('data-permissions');
+                    openPermissionModal(id, username, permissions);
+                } else if (btn.classList.contains('edit-btn')) {
+                    openEditModal(id, username);
+                } else if (btn.classList.contains('delete-btn')) {
+                    handleDeleteUser(id, username);
+                }
+            }, { signal });
+
+            loadUsers();
+
+            // 打开模态框
+            const openModal = () => {
+                form.reset();
+                setModalOpen(modal, true);
+            };
+
+            const btnAdd = document.getElementById('addUserBtn');
+            if (btnAdd) btnAdd.addEventListener('click', openModal, { signal });
+
+            // 关闭模态框
+            const closeModal = () => {
+                setModalOpen(modal, false);
+                form.reset();
+            };
+
+            const btnClose = document.getElementById('closeModalBtn');
+            if (btnClose) btnClose.addEventListener('click', closeModal, { signal });
+            
+            const currentAddM = document.getElementById('addUserModal');
+            if (currentAddM) {
+                currentAddM.addEventListener('click', (e) => {
+                    if (e.target === currentAddM) closeModal();
+                }, { signal });
+            }
+
+            // 提交表单
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const formData = new FormData(form);
+                const data = Object.fromEntries(formData.entries());
+
+                try {
+                    const response = await fetch('/api/users', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(data)
+                    });
+
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message || '用户添加成功');
+                        closeModal();
+                        loadUsers(); // 重新加载列表
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message || '添加用户失败');
+                    }
+                } catch (error) {
+                    console.error('Error adding user:', error);
+                    if (window.Toast) window.Toast.error('服务器错误，请稍后再试');
+                }
+            }, { signal });
+        };
+
+        if (!window.__usersPageTurboLoadBound) {
+            window.__usersPageTurboLoadBound = true;
+            document.addEventListener('turbo:load', initUsers);
+            document.addEventListener('turbo:before-cache', () => {
+                if (!isUsersPage()) return;
+                closeUsersOverlays();
+            });
+            
+            // 解决 Turbo 缓存页面直接点击的问题
+            document.addEventListener('turbo:render', () => {
+                // 如果是当前页面，重新初始化绑定
+                if (isUsersPage()) {
+                    // 使用 requestAnimationFrame 确保 DOM 已经更新
+                    requestAnimationFrame(() => {
+                        setTimeout(initUsers, 50);
+                    });
+                }
+            });
+            
+            // 确保前进后退时事件不会丢失
+            window.addEventListener('popstate', () => {
+                if (isUsersPage()) {
+                    requestAnimationFrame(() => {
+                        setTimeout(initUsers, 50);
+                    });
+                }
+            });
+        }
+        
+        // 初次加载或非 turbo 环境执行
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initUsers);
+        } else {
+            // setTimeout 确保 DOM 真正 ready
+            setTimeout(initUsers, 0);
+        }
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B系统 - 注册账户</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+    <style>
+        .glass-modal {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+        /* Custom scrollbar for table */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="font-sans bg-slate-50 text-slate-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- 使用自定义组件加载侧边栏 -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            
+            <!-- 使用自定义组件加载顶部导航栏 -->
+            <b2b-header title="注册账户"></b2b-header>
+
+            <!-- 主内容区 -->
+            <main class="flex-1 overflow-y-auto p-6 bg-slate-50">
+                <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">注册账户</h2>
+                        <p class="text-sm text-slate-500 mt-1">在这里管理您的账户信息、账号和权限状态。</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            </div>
+                            <input type="text" id="searchInput" class="pl-10 pr-4 py-2 bg-white border-none shadow-sm rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none w-full sm:w-64 text-sm transition-all" placeholder="搜索公司、联系人或账号...">
+                        </div>
+                        <button id="addCustomerBtn" class="flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all duration-200 shadow-sm whitespace-nowrap">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                            新增账户
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 账户列表表格，无边框卡片 -->
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100">
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">ID</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">公司/联系人</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">账号</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">手机号</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">使用成本</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">状态</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider">创建时间</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customerTableBody" class="divide-y divide-slate-100">
+                                <!-- 数据将通过 JS 动态加载 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- 空状态提示 -->
+                    <div id="emptyState" class="hidden flex-col items-center justify-center py-12">
+                        <svg class="w-16 h-16 text-slate-200 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                        <p class="text-slate-500 text-sm">暂无账户数据</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 添加账户模态框 -->
+    <div id="addCustomerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-2xl rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800">新增账户</h3>
+                <button id="closeModalBtn" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="addCustomerForm" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4" autocomplete="off" data-turbo="false">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">公司名称 <span class="text-red-500">*</span></label>
+                    <input type="text" name="company_name" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入公司名称">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">联系人姓名 <span class="text-red-500">*</span></label>
+                    <input type="text" name="contact_name" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入联系人姓名">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">登录账号 <span class="text-red-500">*</span></label>
+                    <input type="text" name="username" autocomplete="off" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入登录账号">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">登录密码 <span class="text-red-500">*</span></label>
+                    <input type="password" name="password" autocomplete="new-password" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入登录密码">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">手机号</label>
+                    <input type="text" name="phone" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="选填，请输入手机号">
+                </div>
+                <div class="md:col-span-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-sm font-bold text-slate-700">店铺网址</label>
+                        <button type="button" id="addShopUrlBtn" class="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center transition-colors">
+                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            添加网址
+                        </button>
+                    </div>
+                    <div id="shopUrlsContainer" class="space-y-2">
+                        <!-- 动态输入框行 -->
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">状态</label>
+                    <select name="status" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white">
+                        <option value="active">启用</option>
+                        <option value="inactive">禁用</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">该客户看到的价格</label>
+                    <select name="price_view_type" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white">
+                        <option value="live">直播成本</option>
+                        <option value="agent">代理成本</option>
+                        <option value="singapore">新加坡成本</option>
+                    </select>
+                </div>
+                <div class="pt-2 md:col-span-2">
+                    <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all duration-200 shadow-lg shadow-blue-600/20">
+                        确认添加
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑账户模态框 -->
+    <div id="editCustomerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-2xl rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-800">编辑账户</h3>
+                <button id="closeEditModalBtn" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="editCustomerForm" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-4" autocomplete="off" data-turbo="false">
+                <input type="hidden" name="id">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">账户ID</label>
+                    <input type="text" name="id_display" readonly class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="-">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">公司名称 <span class="text-red-500">*</span></label>
+                    <input type="text" name="company_name" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入公司名称">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">联系人姓名 <span class="text-red-500">*</span></label>
+                    <input type="text" name="contact_name" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入联系人姓名">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">登录账号 <span class="text-red-500">*</span></label>
+                    <input type="text" name="username" autocomplete="off" required class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入登录账号">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">密码</label>
+                    <input type="password" name="password" autocomplete="new-password" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="请输入密码">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">手机号</label>
+                    <input type="text" name="phone" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="选填，请输入手机号">
+                </div>
+                <div class="md:col-span-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-sm font-bold text-slate-700">店铺网址</label>
+                        <button type="button" id="editAddShopUrlBtn" class="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center transition-colors">
+                            <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            添加网址
+                        </button>
+                    </div>
+                    <div id="editShopUrlsContainer" class="space-y-2">
+                        <!-- 动态输入框行 -->
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">状态</label>
+                    <select name="status" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white">
+                        <option value="active">启用</option>
+                        <option value="inactive">禁用</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">该客户看到的价格</label>
+                    <select name="price_view_type" class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white">
+                        <option value="live">直播成本</option>
+                        <option value="agent">代理成本</option>
+                        <option value="singapore">新加坡成本</option>
+                    </select>
+                </div>
+                <div class="pt-2 md:col-span-2">
+                    <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all duration-200 shadow-lg shadow-blue-600/20">
+                        保存修改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 可见权限模态框 -->
+    <div id="visibilityModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-5xl rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col h-[85vh]">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between bg-white/50 shrink-0">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        可见权限管理
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-1" id="visibilityCustomerName"></p>
+                </div>
+                <button id="closeVisibilityModalBtn" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="flex flex-col flex-1 overflow-hidden bg-slate-50/50 p-6 gap-4">
+                <input type="hidden" id="visibilityCustomerId">
+                
+                <!-- 限制开关 -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm shrink-0">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-800">启用商品可见性限制</h4>
+                        <p class="text-xs text-slate-500 mt-1">开启后，该客户只能查看下方打钩的商品；关闭则可见所有商品。</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="visibilityToggle" class="sr-only peer">
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                    </label>
+                </div>
+
+                <div id="visibilityConfigArea" class="flex flex-1 overflow-hidden gap-4 opacity-50 pointer-events-none transition-opacity duration-300">
+                    <!-- 左侧：品牌导航 -->
+                    <div class="w-1/4 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+                        <div class="p-3 border-b border-slate-100 bg-slate-50 shrink-0">
+                            <h4 class="text-sm font-bold text-slate-800">品牌导航</h4>
+                        </div>
+                        <div id="visibilityBrandNav" class="flex-1 overflow-y-auto p-2 space-y-1">
+                            <!-- 动态加载品牌Tab -->
+                        </div>
+                    </div>
+
+                    <!-- 右侧：产品列表区 -->
+                    <div class="w-3/4 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col overflow-hidden relative">
+                        <!-- 搜索和全选控制区 -->
+                        <div class="p-4 border-b border-slate-100 bg-slate-50 shrink-0 flex flex-col gap-3">
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                </div>
+                                <input type="text" id="visibilityProductSearch" class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm transition-all" placeholder="全局搜索商品名称或SKU，点击直接勾选...">
+                                <div id="visibilityProductSearchResults" class="absolute z-20 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg hidden max-h-48 overflow-y-auto">
+                                    <!-- 动态加载搜索结果 -->
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <label class="flex items-center gap-2 cursor-pointer select-none group">
+                                    <input type="checkbox" id="visibilitySelectAll" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                                    <span class="text-sm font-medium text-slate-700 group-hover:text-indigo-600 transition-colors">全选当前列表产品</span>
+                                </label>
+                                <span id="visibilitySelectedCount" class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-1 rounded-full">已打钩: 0 项</span>
+                            </div>
+                        </div>
+
+                        <!-- 产品网格 -->
+                        <div id="visibilityProductGrid" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 content-start">
+                            <!-- 动态加载当前选中品牌的产品 -->
+                        </div>
+                        
+                        <!-- 加载动画遮罩 -->
+                        <div id="visibilityProductLoader" class="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 hidden flex-col items-center justify-center">
+                            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mb-2"></div>
+                            <span class="text-sm text-slate-500">加载产品中...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="px-6 py-4 border-t border-slate-100 bg-white/50 flex justify-end gap-3 shrink-0">
+                <button id="cancelVisibilityBtn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-all duration-200 text-sm">
+                    取消
+                </button>
+                <button id="saveVisibilityBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition-all duration-200 text-sm shadow-sm">
+                    保存权限
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 查看定价模态框 -->
+    <div id="viewPricingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-5xl rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[90vh]">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between bg-white/50">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        专属定价预览
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-1" id="viewPricingCustomerName"></p>
+                </div>
+                <button id="closeViewPricingModalBtn" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-6 bg-slate-50/50">
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-100">
+                    <!-- Tabs -->
+                    <div class="border-b border-slate-200">
+                        <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
+                            <button id="tabActivePricing" class="border-purple-500 text-purple-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                                生效中
+                            </button>
+                            <button id="tabHistoryPricing" class="border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                                历史记录
+                            </button>
+                        </nav>
+                    </div>
+
+                    <!-- Content Area -->
+                    <div class="p-0">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left whitespace-nowrap">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-100">
+                                        <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">商品信息</th>
+                                        <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">原成本价</th>
+                                        <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">专属价格</th>
+                                        <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">设置时间</th>
+                                        <th class="px-4 py-3 text-xs font-bold text-slate-500 uppercase tracking-wider">有效期</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="viewPricingTableBody" class="divide-y divide-slate-100">
+                                    <!-- 动态加载 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- 空状态 -->
+                        <div id="viewPricingEmptyState" class="hidden flex-col items-center justify-center py-12">
+                            <svg class="w-16 h-16 text-slate-200 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                            <p class="text-slate-500 text-sm font-medium" id="viewPricingEmptyText">该客户暂无专属定价</p>
+                            <p class="text-slate-400 text-xs mt-1">请点击"定价管理"按钮为其设置</p>
+                        </div>
+                        
+                        <!-- 加载状态 -->
+                        <div id="viewPricingLoadingState" class="hidden flex-col items-center justify-center py-12">
+                            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mb-4"></div>
+                            <p class="text-slate-500 text-sm">正在加载定价数据...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="px-6 py-4 border-t border-slate-100 bg-white/50 flex justify-end">
+                <button id="viewPricingCloseBtn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-all duration-200 text-sm">
+                    关闭
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        const initAccounts = () => {
+            // 登录状态检查
+            const isLoggedIn = (localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'));
+            if (!isLoggedIn) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            const modal = document.getElementById('addCustomerModal');
+            const editModal = document.getElementById('editCustomerModal');
+            const addBtn = document.getElementById('addCustomerBtn');
+            const closeBtn = document.getElementById('closeModalBtn');
+            const closeEditBtn = document.getElementById('closeEditModalBtn');
+            const form = document.getElementById('addCustomerForm');
+            const editForm = document.getElementById('editCustomerForm');
+            const customerTableBody = document.getElementById('customerTableBody');
+            const searchInput = document.getElementById('searchInput');
+            const emptyState = document.getElementById('emptyState');
+            
+            const shopUrlsContainer = document.getElementById('shopUrlsContainer');
+            const addShopUrlBtn = document.getElementById('addShopUrlBtn');
+            const editShopUrlsContainer = document.getElementById('editShopUrlsContainer');
+            const editAddShopUrlBtn = document.getElementById('editAddShopUrlBtn');
+
+            // 查看定价模态框相关
+            const viewPricingModal = document.getElementById('viewPricingModal');
+            const closeViewPricingModalBtn = document.getElementById('closeViewPricingModalBtn');
+            const viewPricingCloseBtn = document.getElementById('viewPricingCloseBtn');
+            const viewPricingTableBody = document.getElementById('viewPricingTableBody');
+            const viewPricingEmptyState = document.getElementById('viewPricingEmptyState');
+            const viewPricingLoadingState = document.getElementById('viewPricingLoadingState');
+            const viewPricingCustomerName = document.getElementById('viewPricingCustomerName');
+            const viewPricingEmptyText = document.getElementById('viewPricingEmptyText');
+            
+            // 可见权限模态框相关
+            const visibilityModal = document.getElementById('visibilityModal');
+            const closeVisibilityModalBtn = document.getElementById('closeVisibilityModalBtn');
+            const cancelVisibilityBtn = document.getElementById('cancelVisibilityBtn');
+            const saveVisibilityBtn = document.getElementById('saveVisibilityBtn');
+            const visibilityCustomerName = document.getElementById('visibilityCustomerName');
+            const visibilityCustomerId = document.getElementById('visibilityCustomerId');
+            const visibilityToggle = document.getElementById('visibilityToggle');
+            const visibilityConfigArea = document.getElementById('visibilityConfigArea');
+            const visibilityBrandList = document.getElementById('visibilityBrandList');
+            const visibilityProductSearch = document.getElementById('visibilityProductSearch');
+            const visibilityProductSearchResults = document.getElementById('visibilityProductSearchResults');
+            const visibilitySelectedProducts = document.getElementById('visibilitySelectedProducts');
+            
+            let allBrands = [];
+            let currentSelectedProducts = [];
+            
+            // Tabs
+            const tabActivePricing = document.getElementById('tabActivePricing');
+            const tabHistoryPricing = document.getElementById('tabHistoryPricing');
+            
+            let currentCustomPrices = [];
+            let currentPricingTab = 'active'; // 'active' or 'expired'
+
+            let allCustomers = [];
+
+            // 动态店铺网址相关函数
+            const createShopUrlRow = (value = '') => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2';
+                row.innerHTML = `
+                    <input type="text" name="shop_url[]" value="${value}" class="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white/50 focus:bg-white" placeholder="选填，请输入店铺网址">
+                    <button type="button" class="remove-shop-url-btn text-slate-400 hover:text-red-500 transition-colors p-2" title="删除">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                `;
+                row.querySelector('.remove-shop-url-btn').addEventListener('click', () => {
+                    row.remove();
+                });
+                return row;
+            };
+
+            const resetShopUrls = (container, shopUrlStr = '') => {
+                container.innerHTML = '';
+                if (shopUrlStr) {
+                    const urls = shopUrlStr.split(/,|\n/).map(u => u.trim()).filter(u => u);
+                    if (urls.length > 0) {
+                        urls.forEach(url => container.appendChild(createShopUrlRow(url)));
+                        return;
+                    }
+                }
+                container.appendChild(createShopUrlRow());
+            };
+
+            addShopUrlBtn.addEventListener('click', () => {
+                shopUrlsContainer.appendChild(createShopUrlRow());
+            });
+
+            editAddShopUrlBtn.addEventListener('click', () => {
+                editShopUrlsContainer.appendChild(createShopUrlRow());
+            });
+
+            // 格式化日期 (包含时分秒)
+            const formatDateTime = (dateString) => {
+                if (!dateString) return '-';
+                const date = new Date(dateString);
+                return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
+            };
+
+            // 格式化日期
+            const formatDate = (dateString) => {
+                if (!dateString) return '-';
+                const date = new Date(dateString);
+                return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            };
+
+            // 获取账户列表
+            const loadCustomers = async (keyword = '') => {
+                try {
+                    const url = keyword ? `/api/customers?keyword=${encodeURIComponent(keyword)}` : '/api/customers';
+                    const response = await fetch(url);
+                    const customers = await response.json();
+                    
+                    allCustomers = customers;
+                    renderTable(customers);
+                } catch (error) {
+                    console.error('Failed to load customers:', error);
+                    if (window.Toast) window.Toast.error('获取账户列表失败');
+                }
+            };
+
+            // 渲染表格
+            const renderTable = (customers) => {
+                customerTableBody.innerHTML = '';
+                
+                if (customers.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    emptyState.classList.add('flex');
+                    return;
+                } else {
+                    emptyState.classList.add('hidden');
+                    emptyState.classList.remove('flex');
+                }
+
+                customers.forEach(customer => {
+                    const statusHtml = customer.status === 'active' 
+                        ? `<span class="flex items-center text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full w-fit">
+                               <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full mr-1.5"></span>启用
+                           </span>`
+                        : `<span class="flex items-center text-xs font-medium text-slate-500 bg-slate-100 px-2 py-1 rounded-full w-fit">
+                               <span class="w-1.5 h-1.5 bg-slate-400 rounded-full mr-1.5"></span>禁用
+                           </span>`;
+                    const priceViewBadge = customer.price_view_type === 'agent'
+                        ? '<span class="inline-flex w-fit items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 border border-amber-100">代理成本</span>'
+                        : customer.price_view_type === 'singapore'
+                            ? '<span class="inline-flex w-fit items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 border border-emerald-100">新加坡成本</span>'
+                            : '<span class="inline-flex w-fit items-center rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 border border-blue-100">直播成本</span>';
+
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-slate-50/50 transition-colors group';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 text-sm text-slate-500 font-medium">
+                            ${customer.id}
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-bold text-slate-800">${customer.company_name}</span>
+                                <span class="text-xs text-slate-500 mt-0.5">${customer.contact_name}</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="text-sm text-slate-600 font-medium">${customer.username}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="text-sm text-slate-600">${customer.phone || '-'}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            ${priceViewBadge}
+                        </td>
+                        <td class="px-6 py-4">
+                            ${statusHtml}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-slate-500">
+                            ${formatDate(customer.created_at)}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <div class="flex items-center justify-end gap-3">
+                                <button class="visibility-btn text-indigo-600 hover:text-indigo-800 transition-colors p-1" data-id="${customer.id}" title="可见权限">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                                </button>
+                                <button class="view-pricing-btn text-purple-600 hover:text-purple-800 transition-colors p-1" data-id="${customer.id}" title="查看专属定价">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                </button>
+                                <button class="pricing-btn text-emerald-600 hover:text-emerald-800 transition-colors p-1" data-id="${customer.id}" title="定价管理">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                </button>
+                                <button class="edit-btn text-blue-600 hover:text-blue-800 transition-colors p-1" data-id="${customer.id}" title="编辑">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                </button>
+                                <button class="delete-btn text-red-500 hover:text-red-700 transition-colors p-1" data-id="${customer.id}" data-name="${customer.company_name}" title="删除">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    customerTableBody.appendChild(row);
+                });
+
+                // 绑定编辑事件
+                customerTableBody.querySelectorAll('.edit-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = parseInt(btn.getAttribute('data-id'));
+                        const customer = allCustomers.find(c => c.id === id);
+                        if (customer) openEditModal(customer);
+                    });
+                });
+
+                // 绑定删除事件
+                customerTableBody.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.getAttribute('data-id');
+                        const name = btn.getAttribute('data-name');
+                        handleDeleteCustomer(id, name);
+                    });
+                });
+
+                // 绑定查看专属定价事件
+                customerTableBody.querySelectorAll('.view-pricing-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = parseInt(btn.getAttribute('data-id'));
+                        const customer = allCustomers.find(c => c.id === id);
+                        if (customer) openViewPricingModal(customer);
+                    });
+                });
+
+                // 绑定可见权限事件
+                customerTableBody.querySelectorAll('.visibility-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = parseInt(btn.getAttribute('data-id'));
+                        const customer = allCustomers.find(c => c.id === id);
+                        if (customer) openVisibilityModal(customer);
+                    });
+                });
+
+                // 绑定定价事件
+                customerTableBody.querySelectorAll('.pricing-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = parseInt(btn.getAttribute('data-id'));
+                        const customer = allCustomers.find(c => c.id === id);
+                        if (customer) {
+                            window.location.href = `/products.html?customer_id=${customer.id}&customer_name=${encodeURIComponent(customer.company_name)}`;
+                        }
+                    });
+                });
+            };
+
+            // 搜索功能
+            let searchTimeout;
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    loadCustomers(e.target.value.trim());
+                }, 300);
+            });
+
+            // 删除账户
+            const handleDeleteCustomer = async (id, name) => {
+                if (window.CustomConfirm) {
+                    const result = await window.CustomConfirm.show(
+                        '确认删除',
+                        `您确定要删除账户 "${name}" 吗？相关的订单等数据可能受影响，此操作不可撤销。`,
+                        '确定删除'
+                    );
+                    if (!result) return;
+                } else if (!confirm(`确定要删除账户 "${name}" 吗？`)) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/api/customers/${id}`, { method: 'DELETE' });
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message || '账户删除成功');
+                        loadCustomers(searchInput.value.trim());
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message || '删除失败');
+                    }
+                } catch (error) {
+                    console.error('Delete customer error:', error);
+                    if (window.Toast) window.Toast.error('服务器错误');
+                }
+            };
+
+            // 编辑账户模态框
+            const openEditModal = (customer) => {
+                editForm.elements['id'].value = customer.id;
+                editForm.elements['id_display'].value = customer.id;
+                editForm.company_name.value = customer.company_name;
+                editForm.contact_name.value = customer.contact_name;
+                editForm.username.value = customer.username;
+                editForm.password.value = customer.password_plain || '';
+                editForm.phone.value = customer.phone || '';
+                resetShopUrls(editShopUrlsContainer, customer.shop_url);
+                editForm.status.value = customer.status;
+                editForm.price_view_type.value = customer.price_view_type || 'live';
+                
+                editModal.classList.remove('hidden');
+                editModal.classList.add('flex');
+            };
+
+            const closeEditModal = () => {
+                editModal.classList.add('hidden');
+                editModal.classList.remove('flex');
+                editForm.reset();
+            };
+
+            closeEditBtn.addEventListener('click', closeEditModal);
+            editModal.addEventListener('click', (e) => {
+                if (e.target === editModal) closeEditModal();
+            });
+
+            editForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const formData = new FormData(editForm);
+                const data = Object.fromEntries(formData.entries());
+                const id = data.id;
+                delete data.id;
+                delete data.id_display;
+                
+                // 处理动态网址
+                const shopUrls = Array.from(editForm.querySelectorAll('input[name="shop_url[]"]'))
+                    .map(input => input.value.trim())
+                    .filter(val => val !== '');
+                data.shop_url = shopUrls.join(',');
+                delete data['shop_url[]'];
+                
+                // 如果密码为空，不发送密码字段
+                if (!data.password) {
+                    delete data.password;
+                }
+
+                try {
+                    const response = await fetch(`/api/customers/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message || '更新成功');
+                        closeEditModal();
+                        loadCustomers(searchInput.value.trim());
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message || '更新失败');
+                    }
+                } catch (error) {
+                    console.error('Update customer error:', error);
+                    if (window.Toast) window.Toast.error('服务器错误');
+                }
+            });
+
+            // 添加账户模态框
+            addBtn.addEventListener('click', () => {
+                form.reset();
+                form.status.value = 'active'; // 默认启用
+                form.price_view_type.value = 'live';
+                resetShopUrls(shopUrlsContainer);
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+
+            // 添加账户模态框
+            addBtn.addEventListener('click', () => {
+                form.reset();
+                form.status.value = 'active'; // 默认启用
+                form.price_view_type.value = 'live';
+                resetShopUrls(shopUrlsContainer);
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+
+            const closeViewPricingModal = () => {
+                viewPricingModal.classList.add('hidden');
+                viewPricingModal.classList.remove('flex');
+            };
+
+            closeViewPricingModalBtn.addEventListener('click', closeViewPricingModal);
+            viewPricingCloseBtn.addEventListener('click', closeViewPricingModal);
+            viewPricingModal.addEventListener('click', (e) => {
+                if (e.target === viewPricingModal) closeViewPricingModal();
+            });
+
+            const renderViewPricingTable = () => {
+                viewPricingTableBody.innerHTML = '';
+                viewPricingEmptyState.classList.add('hidden');
+                viewPricingEmptyState.classList.remove('flex');
+                
+                const filteredData = currentCustomPrices.filter(item => item.status === currentPricingTab);
+                
+                if (filteredData.length === 0) {
+                    viewPricingEmptyState.classList.remove('hidden');
+                    viewPricingEmptyState.classList.add('flex');
+                    viewPricingEmptyText.textContent = currentPricingTab === 'active' ? '该客户暂无生效中的专属定价' : '该客户暂无历史定价记录';
+                    return;
+                }
+
+                filteredData.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/50 transition-colors';
+                    
+                    const imgHtml = item.image_url 
+                        ? `<img src="${item.image_url}" alt="${item.name}" class="w-10 h-10 object-cover rounded-lg border border-slate-200">`
+                        : `<div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center border border-slate-200">
+                               <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                           </div>`;
+                           
+                    const formatTimeShort = (dateString) => {
+                        if (!dateString) return '-';
+                        const date = new Date(dateString);
+                        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} <span class="text-slate-400">${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}</span>`;
+                    };
+
+                    const startTime = item.start_time ? formatTimeShort(item.start_time) : '-';
+                    const endTime = item.end_time ? formatTimeShort(item.end_time) : '-';
+                    
+                    let validityHtml = '';
+                    if (startTime === '-' && endTime === '-') {
+                        validityHtml = '<span class="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md border border-emerald-100/50 whitespace-nowrap">永久有效</span>';
+                    } else {
+                        validityHtml = `
+                            <div class="flex flex-col gap-1.5 whitespace-nowrap">
+                                <div class="flex items-center gap-1.5 text-[11px]"><span class="text-emerald-600 bg-emerald-50 px-1 py-0.5 rounded border border-emerald-100/50 leading-none">始</span> <span class="text-slate-600">${startTime}</span></div>
+                                <div class="flex items-center gap-1.5 text-[11px]"><span class="text-rose-600 bg-rose-50 px-1 py-0.5 rounded border border-rose-100/50 leading-none">终</span> <span class="text-slate-600">${endTime}</span></div>
+                            </div>
+                        `;
+                    }
+
+                    let statusBadge = '';
+                    if (currentPricingTab === 'expired' && item.display_status) {
+                        const badgeColor = item.display_status === '已取消' ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-slate-100 text-slate-500 border border-slate-200';
+                        statusBadge = `<div class="mt-2"><span class="text-[10px] px-1.5 py-0.5 rounded ${badgeColor} font-medium">${item.display_status}</span></div>`;
+                    }
+
+                    const createdAt = item.created_at ? formatTimeShort(item.created_at) : '-';
+
+                    tr.innerHTML = `
+                        <td class="px-4 py-4">
+                            <div class="flex items-center gap-3">
+                                ${imgHtml}
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-bold text-slate-800">${item.name}</span>
+                                    <span class="text-[11px] text-slate-500 mt-0.5 bg-slate-100 w-fit px-1.5 rounded">SKU: ${item.sku || '-'}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-4">
+                            <span class="text-sm text-slate-400 line-through">RM ${parseFloat(item.original_cost).toFixed(2)}</span>
+                        </td>
+                        <td class="px-4 py-4">
+                            <span class="text-sm font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-md border border-purple-100">RM ${parseFloat(item.custom_price).toFixed(2)}</span>
+                        </td>
+                        <td class="px-4 py-4">
+                            <span class="text-xs text-slate-500 whitespace-nowrap">${createdAt}</span>
+                        </td>
+                        <td class="px-4 py-4">
+                            <div class="flex flex-col items-start">
+                                ${validityHtml}
+                                ${statusBadge}
+                            </div>
+                        </td>
+                    `;
+                    viewPricingTableBody.appendChild(tr);
+                });
+            };
+
+            const switchPricingTab = (tab) => {
+                currentPricingTab = tab;
+                
+                if (tab === 'active') {
+                    tabActivePricing.classList.replace('border-transparent', 'border-purple-500');
+                    tabActivePricing.classList.replace('text-slate-500', 'text-purple-600');
+                    tabActivePricing.classList.remove('hover:text-slate-700', 'hover:border-slate-300');
+                    
+                    tabHistoryPricing.classList.replace('border-purple-500', 'border-transparent');
+                    tabHistoryPricing.classList.replace('text-purple-600', 'text-slate-500');
+                    tabHistoryPricing.classList.add('hover:text-slate-700', 'hover:border-slate-300');
+                } else {
+                    tabHistoryPricing.classList.replace('border-transparent', 'border-purple-500');
+                    tabHistoryPricing.classList.replace('text-slate-500', 'text-purple-600');
+                    tabHistoryPricing.classList.remove('hover:text-slate-700', 'hover:border-slate-300');
+                    
+                    tabActivePricing.classList.replace('border-purple-500', 'border-transparent');
+                    tabActivePricing.classList.replace('text-purple-600', 'text-slate-500');
+                    tabActivePricing.classList.add('hover:text-slate-700', 'hover:border-slate-300');
+                }
+                
+                renderViewPricingTable();
+            };
+
+            tabActivePricing.addEventListener('click', () => switchPricingTab('active'));
+            tabHistoryPricing.addEventListener('click', () => switchPricingTab('expired'));
+
+            const openViewPricingModal = async (customer) => {
+                viewPricingCustomerName.textContent = `客户：${customer.company_name}`;
+                viewPricingTableBody.innerHTML = '';
+                viewPricingEmptyState.classList.add('hidden');
+                viewPricingEmptyState.classList.remove('flex');
+                viewPricingLoadingState.classList.remove('hidden');
+                viewPricingLoadingState.classList.add('flex');
+                
+                // 默认切换到“生效中”
+                switchPricingTab('active');
+                
+                viewPricingModal.classList.remove('hidden');
+                viewPricingModal.classList.add('flex');
+
+                try {
+                    const response = await fetch(`/api/customers/${customer.id}/custom_prices_list`);
+                    currentCustomPrices = await response.json();
+                    
+                    viewPricingLoadingState.classList.add('hidden');
+                    viewPricingLoadingState.classList.remove('flex');
+
+                    renderViewPricingTable();
+                } catch (error) {
+                    console.error('Failed to fetch custom prices:', error);
+                    viewPricingLoadingState.classList.add('hidden');
+                    viewPricingLoadingState.classList.remove('flex');
+                    if (window.Toast) window.Toast.error('获取专属定价失败');
+                }
+            };
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                form.reset();
+                form.status.value = 'active'; // 默认启用
+                form.price_view_type.value = 'live';
+                resetShopUrls(shopUrlsContainer);
+            };
+
+            closeBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const formData = new FormData(form);
+                const data = Object.fromEntries(formData.entries());
+
+                // 处理动态网址
+                const shopUrls = Array.from(form.querySelectorAll('input[name="shop_url[]"]'))
+                    .map(input => input.value.trim())
+                    .filter(val => val !== '');
+                data.shop_url = shopUrls.join(',');
+                delete data['shop_url[]'];
+
+                try {
+                    const response = await fetch('/api/customers', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(data)
+                    });
+
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message || '账户添加成功');
+                        closeModal();
+                        loadCustomers(searchInput.value.trim());
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message || '添加账户失败');
+                    }
+                } catch (error) {
+                    console.error('Error adding customer:', error);
+                    if (window.Toast) window.Toast.error('服务器错误，请稍后再试');
+                }
+            });
+
+            // --- 可见权限逻辑开始 ---
+            const visibilityProductGrid = document.getElementById('visibilityProductGrid');
+            const visibilityBrandNav = document.getElementById('visibilityBrandNav');
+            const visibilityProductLoader = document.getElementById('visibilityProductLoader');
+            const visibilitySelectAll = document.getElementById('visibilitySelectAll');
+            const visibilitySelectedCount = document.getElementById('visibilitySelectedCount');
+            
+            let currentActiveBrandId = null;
+            let currentBrandProducts = [];
+
+            const closeVisibilityModal = () => {
+                visibilityModal.classList.add('hidden');
+                visibilityModal.classList.remove('flex');
+                visibilityProductSearch.value = '';
+                visibilityProductSearchResults.classList.add('hidden');
+            };
+
+            closeVisibilityModalBtn.addEventListener('click', closeVisibilityModal);
+            cancelVisibilityBtn.addEventListener('click', closeVisibilityModal);
+            visibilityModal.addEventListener('click', (e) => {
+                if (e.target === visibilityModal) closeVisibilityModal();
+            });
+
+            visibilityToggle.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    visibilityConfigArea.classList.remove('opacity-50', 'pointer-events-none');
+                } else {
+                    visibilityConfigArea.classList.add('opacity-50', 'pointer-events-none');
+                }
+            });
+
+            const updateSelectedCount = () => {
+                visibilitySelectedCount.textContent = `已打钩: ${currentSelectedProducts.length} 项`;
+            };
+
+            const renderProductGrid = () => {
+                visibilityProductGrid.innerHTML = '';
+                if (currentBrandProducts.length === 0) {
+                    visibilityProductGrid.innerHTML = '<div class="flex items-center justify-center h-full text-sm text-slate-400">该品牌下暂无商品</div>';
+                    visibilitySelectAll.checked = false;
+                    visibilitySelectAll.disabled = true;
+                    return;
+                }
+
+                visibilitySelectAll.disabled = false;
+                let allChecked = true;
+
+                currentBrandProducts.forEach(product => {
+                    const isChecked = currentSelectedProducts.some(p => p.id === product.id);
+                    if (!isChecked) allChecked = false;
+
+                    const label = document.createElement('label');
+                    label.className = `flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${isChecked ? 'border-indigo-500 bg-indigo-50/30' : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50'}`;
+                    
+                    const imgHtml = product.image_url 
+                        ? `<img src="${product.image_url}" class="w-10 h-10 object-cover rounded border border-slate-200 bg-white flex-shrink-0" alt="${product.name}">`
+                        : `<div class="w-10 h-10 rounded border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-300 flex-shrink-0"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg></div>`;
+
+                    label.innerHTML = `
+                        <div class="flex-shrink-0 mt-0.5">
+                            <input type="checkbox" value="${product.id}" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 product-checkbox" ${isChecked ? 'checked' : ''}>
+                        </div>
+                        ${imgHtml}
+                        <div class="flex flex-col flex-1 min-w-0">
+                            <div class="text-sm font-medium text-slate-800 line-clamp-2 leading-tight">${product.name}</div>
+                            <div class="text-xs text-slate-500 mt-1 truncate">SKU: ${product.sku || '-'}</div>
+                        </div>
+                    `;
+
+                    const checkbox = label.querySelector('input');
+                    checkbox.addEventListener('change', (e) => {
+                        if (e.target.checked) {
+                            if (!currentSelectedProducts.some(p => p.id === product.id)) {
+                                currentSelectedProducts.push({id: product.id, name: product.name, sku: product.sku});
+                            }
+                        } else {
+                            currentSelectedProducts = currentSelectedProducts.filter(p => p.id !== product.id);
+                        }
+                        updateSelectedCount();
+                        // 动态更新样式
+                        if (e.target.checked) {
+                            label.classList.replace('border-slate-200', 'border-indigo-500');
+                            label.classList.replace('hover:border-indigo-300', 'bg-indigo-50/30');
+                            label.classList.replace('hover:bg-slate-50', 'bg-indigo-50/30');
+                        } else {
+                            label.classList.replace('border-indigo-500', 'border-slate-200');
+                            label.classList.replace('bg-indigo-50/30', 'hover:border-indigo-300');
+                            label.classList.add('hover:bg-slate-50');
+                        }
+                        // 检查全选状态
+                        visibilitySelectAll.checked = currentBrandProducts.every(p => currentSelectedProducts.some(sp => sp.id === p.id));
+                    });
+
+                    visibilityProductGrid.appendChild(label);
+                });
+
+                visibilitySelectAll.checked = allChecked;
+            };
+
+            visibilitySelectAll.addEventListener('change', (e) => {
+                const isChecked = e.target.checked;
+                currentBrandProducts.forEach(product => {
+                    const idx = currentSelectedProducts.findIndex(p => p.id === product.id);
+                    if (isChecked && idx === -1) {
+                        currentSelectedProducts.push({id: product.id, name: product.name, sku: product.sku});
+                    } else if (!isChecked && idx !== -1) {
+                        currentSelectedProducts.splice(idx, 1);
+                    }
+                });
+                renderProductGrid();
+                updateSelectedCount();
+            });
+
+            const loadBrandProducts = async (brandId) => {
+                visibilityProductLoader.classList.remove('hidden');
+                visibilityProductLoader.classList.add('flex');
+                currentActiveBrandId = brandId;
+                
+                try {
+                    const res = await fetch(`/api/products?brand=${brandId}&limit=1000`); // 获取该品牌下所有产品
+                    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                    const result = await res.json();
+                    currentBrandProducts = result.data || result; // 兼容可能的分页或不分页返回
+                    if (!Array.isArray(currentBrandProducts)) currentBrandProducts = [];
+                } catch (e) {
+                    console.error('Load brand products failed', e);
+                    if (window.Toast) window.Toast.error('获取该品牌商品失败，请检查网络或稍后重试');
+                    currentBrandProducts = [];
+                } finally {
+                    visibilityProductLoader.classList.add('hidden');
+                    visibilityProductLoader.classList.remove('flex');
+                    renderProductGrid();
+                }
+            };
+
+            const renderBrandNav = () => {
+                visibilityBrandNav.innerHTML = '';
+                allBrands.forEach(brand => {
+                    const btn = document.createElement('button');
+                    btn.className = `w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${currentActiveBrandId === brand.id ? 'bg-indigo-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`;
+                    btn.innerHTML = `<div class="truncate" title="${brand.name}">${brand.name}</div>`;
+                    
+                    btn.addEventListener('click', () => {
+                        if (currentActiveBrandId === brand.id) return;
+                        // 更新导航样式
+                        Array.from(visibilityBrandNav.children).forEach(child => {
+                            child.className = `w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-slate-600 hover:bg-slate-100 hover:text-slate-900`;
+                        });
+                        btn.className = `w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors bg-indigo-100 text-indigo-700`;
+                        
+                        loadBrandProducts(brand.id);
+                    });
+                    
+                    visibilityBrandNav.appendChild(btn);
+                });
+            };
+
+            let visibilitySearchTimeout;
+            visibilityProductSearch.addEventListener('input', (e) => {
+                const keyword = e.target.value.trim();
+                clearTimeout(visibilitySearchTimeout);
+                
+                if (!keyword) {
+                    visibilityProductSearchResults.classList.add('hidden');
+                    return;
+                }
+
+                visibilitySearchTimeout = setTimeout(async () => {
+                    try {
+                        const res = await fetch(`/api/products?limit=10&keyword=${encodeURIComponent(keyword)}`);
+                        const result = await res.json();
+                        const products = result.data || [];
+                        
+                        visibilityProductSearchResults.innerHTML = '';
+                        if (products.length === 0) {
+                            visibilityProductSearchResults.innerHTML = '<div class="p-3 text-sm text-slate-500 text-center">未找到相关商品</div>';
+                        } else {
+                            products.forEach(p => {
+                                const item = document.createElement('div');
+                                item.className = 'p-3 hover:bg-slate-50 cursor-pointer border-b border-slate-50 last:border-0 flex justify-between items-center gap-3';
+                                
+                                const imgHtml = p.image_url 
+                                    ? `<img src="${p.image_url}" class="w-8 h-8 object-cover rounded border border-slate-200 bg-white flex-shrink-0" alt="${p.name}">`
+                                    : `<div class="w-8 h-8 rounded border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-300 flex-shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg></div>`;
+
+                                item.innerHTML = `
+                                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                                        ${imgHtml}
+                                        <div class="flex flex-col min-w-0 flex-1">
+                                            <span class="text-sm font-medium text-slate-800 truncate">${p.name}</span>
+                                            <span class="text-xs text-slate-500 truncate">SKU: ${p.sku || '-'} | 品牌: ${p.brand_name || '-'}</span>
+                                        </div>
+                                    </div>
+                                    <svg class="w-4 h-4 text-indigo-400 hidden check-icon flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                `;
+                                
+                                if (currentSelectedProducts.some(selected => selected.id === p.id)) {
+                                    item.querySelector('.check-icon').classList.remove('hidden');
+                                    item.classList.add('bg-slate-50');
+                                }
+
+                                item.addEventListener('click', () => {
+                                    if (!currentSelectedProducts.some(selected => selected.id === p.id)) {
+                                        currentSelectedProducts.push({id: p.id, name: p.name, sku: p.sku});
+                                        updateSelectedCount();
+                                        // 如果当前正显示该产品所在的品牌，则刷新列表
+                                        if (currentActiveBrandId == p.brand_id) {
+                                            renderProductGrid();
+                                        }
+                                    }
+                                    visibilityProductSearch.value = '';
+                                    visibilityProductSearchResults.classList.add('hidden');
+                                    if (window.Toast) window.Toast.success('已加入允许列表');
+                                });
+                                visibilityProductSearchResults.appendChild(item);
+                            });
+                        }
+                        visibilityProductSearchResults.classList.remove('hidden');
+                    } catch (err) {
+                        console.error('Search products failed', err);
+                    }
+                }, 300);
+            });
+
+            // 点击外部隐藏搜索结果
+            document.addEventListener('click', (e) => {
+                if (!visibilityProductSearch.contains(e.target) && !visibilityProductSearchResults.contains(e.target)) {
+                    visibilityProductSearchResults.classList.add('hidden');
+                }
+            });
+
+            const openVisibilityModal = async (customer) => {
+                visibilityCustomerName.textContent = `客户：${customer.company_name}`;
+                visibilityCustomerId.value = customer.id;
+                
+                // 先显示模态框并展示加载状态
+                visibilityModal.classList.remove('hidden');
+                visibilityModal.classList.add('flex');
+                
+                // 暂时清空并显示 loading
+                currentBrandProducts = [];
+                currentSelectedProducts = [];
+                renderBrandNav();
+                renderProductGrid();
+                visibilityProductLoader.classList.remove('hidden');
+                visibilityProductLoader.classList.add('flex');
+                
+                // 获取品牌列表
+                if (allBrands.length === 0) {
+                    try {
+                        const res = await fetch('/api/brands');
+                        allBrands = await res.json();
+                    } catch (e) {
+                        console.error('Failed to fetch brands', e);
+                    }
+                }
+                
+                // 还原选中商品
+                const allowedProductIds = customer.allowed_products ? customer.allowed_products.split(',').filter(id => id).map(id => parseInt(id)) : [];
+                if (allowedProductIds.length > 0) {
+                    try {
+                        const idsQuery = allowedProductIds.join(',');
+                        const res = await fetch(`/api/products?ids=${idsQuery}&limit=1000`);
+                        if (res.ok) {
+                            const result = await res.json();
+                            const productsInfo = result.data || result;
+                            if (Array.isArray(productsInfo)) {
+                                currentSelectedProducts = productsInfo.map(p => ({id: p.id, name: p.name, sku: p.sku}));
+                            }
+                        } else {
+                            throw new Error(`HTTP error! status: ${res.status}`);
+                        }
+                    } catch (e) {
+                        console.error('Failed to fetch selected products info', e);
+                        if (window.Toast) window.Toast.error('还原已选商品信息失败，请刷新重试');
+                    }
+                }
+                
+                updateSelectedCount();
+
+                // 渲染品牌导航
+                renderBrandNav();
+
+                // 设置开关状态
+                visibilityToggle.checked = customer.visibility_restricted === 1;
+                visibilityToggle.dispatchEvent(new Event('change'));
+
+                // 默认加载第一个品牌
+                if (allBrands.length > 0) {
+                    currentActiveBrandId = allBrands[0].id;
+                    const firstNav = visibilityBrandNav.firstChild;
+                    if (firstNav) firstNav.className = `w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors bg-indigo-100 text-indigo-700`;
+                    await loadBrandProducts(currentActiveBrandId);
+                } else {
+                    currentActiveBrandId = null;
+                    currentBrandProducts = [];
+                    visibilityProductLoader.classList.add('hidden');
+                    visibilityProductLoader.classList.remove('flex');
+                    renderProductGrid();
+                }
+            };
+
+            saveVisibilityBtn.addEventListener('click', async () => {
+                const customerId = visibilityCustomerId.value;
+                const isRestricted = visibilityToggle.checked ? 1 : 0;
+                
+                const allowedProducts = currentSelectedProducts.map(p => p.id).join(',');
+
+                saveVisibilityBtn.disabled = true;
+                saveVisibilityBtn.innerHTML = '<div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>';
+
+                try {
+                    const response = await fetch(`/api/customers/${customerId}/visibility`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            visibility_restricted: isRestricted,
+                            allowed_brands: '', // 强置为空，完全转为产品级控制
+                            allowed_products: allowedProducts
+                        })
+                    });
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        if (window.Toast) window.Toast.success(result.message || '可见权限保存成功');
+                        closeVisibilityModal();
+                        loadCustomers(searchInput.value.trim());
+                    } else {
+                        if (window.Toast) window.Toast.error(result.message || '保存失败');
+                    }
+                } catch (error) {
+                    console.error('Save visibility error:', error);
+                    if (window.Toast) window.Toast.error('服务器错误');
+                } finally {
+                    saveVisibilityBtn.disabled = false;
+                    saveVisibilityBtn.textContent = '保存权限';
+                }
+            });
+            // --- 可见权限逻辑结束 ---
+
+            // 初始化加载
+            loadCustomers();
+        };
+
+        initAccounts();
+        })();
+    </script>
+</body>
+</html>

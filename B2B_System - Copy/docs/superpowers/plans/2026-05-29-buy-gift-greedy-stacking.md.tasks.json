@@ -1,0 +1,26 @@
+{
+  "planPath": "docs/superpowers/plans/2026-05-29-buy-gift-greedy-stacking.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "Task 1: DB Column + Backend Greedy Engine",
+      "status": "pending",
+      "description": "**Goal:** Add `lower_tier_stacking` column to `promotions`, expose it in the serializer and validation, write it in create/update routes, and replace the milestone buy_gift engine with greedy stacking plus hierarchical lower-tier gift inclusion.\n\n**Files:**\n- Modify: `app.py` (init_db ~918, _serialize_promotion ~3903, _validate_promotion_payload ~4061, create_promotion ~4169, update_promotion ~4216, _apply_promotions_to_order ~3097)\n\n**Acceptance Criteria:**\n- [ ] `promotions.lower_tier_stacking` column exists after app restart, defaults to `'once_per_set'`\n- [ ] `GET /api/promotions` includes `\"lower_tier_stacking\": \"once_per_set\"` in every promotion object\n- [ ] Buying 9 units with T3→B and T6→C (once_per_set) injects 2B + 1C into the order\n- [ ] Buying 12 units with T3→B and T6→C (once_per_set) injects 2B + 2C into the order\n- [ ] Buying 12 units with T3→B and T6→C (proportional, 6÷3=2) injects 4B + 2C into the order\n- [ ] Buying 3 units (below T6) injects only 1B, not 1C\n- [ ] tiered_price promotions are unaffected\n\n**Verify:** Start app, create buy_gift promo with T3→B and T6→C. Place order of 9 units → order shows 2 gift lines (1B + 1C). Place order of 12 → shows 2B + 2C.\n\n```json:metadata\n{\"files\": [\"app.py\"], \"verifyCommand\": \"manual: create buy_gift promo, place orders of 3/9/12 units, verify gift lines\", \"acceptanceCriteria\": [\"lower_tier_stacking column exists with default once_per_set\", \"API response includes lower_tier_stacking\", \"9 units → 2B+1C (once_per_set)\", \"12 units → 2B+2C (once_per_set)\", \"12 units → 4B+2C (proportional)\", \"3 units → 1B only\", \"tiered_price unaffected\"]}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "Task 2: Admin UI Stacking Mode Toggle",
+      "status": "pending",
+      "blockedBy": [0],
+      "description": "**Goal:** Add a 赠品叠加模式 radio button group to the buy_gift config section in package.html, wired to the save payload and prefilled when editing an existing promotion.\n\n**Files:**\n- Modify: `templates/package.html` (HTML ~line 169, JS reset ~line 480, save handler ~line 683, prefillFromServer ~line 730)\n\n**Acceptance Criteria:**\n- [ ] giftConfig panel shows a 赠品叠加模式 section with two radio options below the mix_match checkbox\n- [ ] New promotion modal defaults to once_per_set selected\n- [ ] Saving a promotion includes lower_tier_stacking in the POST/PUT payload\n- [ ] Editing an existing promotion pre-selects the correct radio from p.lower_tier_stacking\n\n**Verify:** Open /package.html → create new buy_gift promo → modal shows stacking radio defaulted to 每档计一次. Save, reopen → same radio selected. Switch to 按比例叠加, save, reopen → proportional selected.\n\n```json:metadata\n{\"files\": [\"templates/package.html\"], \"verifyCommand\": \"manual: open /package.html, create and re-edit buy_gift promo, verify radio persists\", \"acceptanceCriteria\": [\"radio group visible in giftConfig\", \"defaults to once_per_set\", \"payload includes lower_tier_stacking\", \"edit mode restores radio selection\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 3: Checkout Preview Greedy Stacking Fix",
+      "status": "pending",
+      "blockedBy": [0],
+      "description": "**Goal:** Replace the best-tier-only JavaScript in _buildPromoDisplayItems with a greedy stacking function that mirrors the Python engine exactly, using promo.lower_tier_stacking from the API response.\n\n**Files:**\n- Modify: `templates/customer/checkout.html` (buy_gift block ~lines 526-553)\n\n**Acceptance Criteria:**\n- [ ] Checkout preview shows one gift line per qualifying tier, not just the top tier\n- [ ] Buying 9 units with T3→B and T6→C shows two gift lines: 1×B and 1×C\n- [ ] Buying 12 units with T3→B and T6→C (once_per_set) shows 2×B and 2×C\n- [ ] Buying 12 units proportional mode shows 4×B and 2×C\n- [ ] Buying 3 units (below T6) shows only 1×B\n\n**Verify:** Customer checkout page with active buy_gift promo. Add 9 qualifying units → preview shows two gift rows. Add 12 → correct quantities per mode.\n\n```json:metadata\n{\"files\": [\"templates/customer/checkout.html\"], \"verifyCommand\": \"manual: customer checkout with 9 and 12 qualifying units, verify gift preview rows\", \"acceptanceCriteria\": [\"shows all qualifying tier gifts not just top\", \"9 units → 1B + 1C rows\", \"12 units once_per_set → 2B + 2C rows\", \"12 units proportional → 4B + 2C rows\", \"3 units → 1B only\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-05-29T00:00:00"
+}

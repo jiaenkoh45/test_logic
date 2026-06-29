@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<script src="https://unpkg.com/lucide@latest"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-i18n="B2B 平台 - 账号资料">B2B 平台 - 账号资料</title>
+
+<style>
+/* 继承了 layout.html 中的 body, .sidebar, .layout-main 等样式 */
+
+.container h1
+{
+	padding-left:10px;
+	color:#3b82f6;
+}
+
+/* Card */
+.card{
+  background:white;
+  border-radius:16px;
+  padding:10px;
+  margin-bottom:20px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.05);
+}
+
+/* Form */
+.form-group{
+  margin-bottom:15px;
+}
+
+label{
+  display:block;
+  font-size:13px;
+  margin-bottom:5px;
+  color:#555;
+}
+
+input, select{
+  width:100%;
+  padding:10px;
+  border-radius:8px;
+  border:1px solid #ddd;
+  box-sizing: border-box;
+}
+
+button{
+  padding:10px 18px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+.save-btn, .address-btn{
+  background:#3b82f6;
+  color:white;
+}
+
+.row{
+  display:flex;
+  gap:15px;
+  flex-wrap:wrap;
+}
+
+.row .form-group{
+  flex:1;
+  min-width:0;
+}
+
+/* Toggle */
+.toggle{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:15px;
+}
+
+.switch{
+  position:relative;
+  width:40px;
+  height:20px;
+}
+
+.switch input{
+  display:none;
+}
+
+.slider {
+  border-radius: 20px;
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: .4s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+}
+
+input:checked + .slider{
+  background:#3b82f6;
+}
+
+input:checked + .slider:before{
+  transform:translateX(20px);
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.modal-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal-content {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 90%;
+  max-width: 500px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  transform: scale(0.95) translateY(10px);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modal-overlay.active .modal-content {
+  transform: scale(1) translateY(0);
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #111;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  line-height: 1;
+  color: #888;
+  cursor: pointer;
+  padding: 0;
+}
+
+.modal-body {
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btn-cancel {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.btn-cancel:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.btn-primary {
+  background: #3b82f6;
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #2563eb;
+}
+
+/* Address List Item */
+.address-item {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  position: relative;
+}
+
+.address-item.default {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+
+.default-badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: #3b82f6;
+  color: white;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.address-item p {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: #333;
+}
+
+.address-item .addr-name {
+  font-weight: bold;
+  font-size: 15px;
+  color: #111;
+}
+
+.address-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.address-actions button {
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid #ddd;
+  background: white;
+  color: #555;
+  border-radius: 6px;
+}
+
+.address-actions button:hover {
+  background: #f1f5f9;
+}
+
+.address-actions .btn-delete {
+  color: #ef4444;
+  border-color: #fee2e2;
+  background: #fef2f2;
+}
+
+.address-actions .btn-delete:hover {
+  background: #fee2e2;
+}
+
+.empty-address {
+  text-align: center;
+  color: #888;
+  padding: 20px 0;
+}
+
+.info-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 1px solid #f3f4f6;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.info-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #374151;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  margin-top: 0;
+}
+
+.info-title-bar {
+  display: inline-block;
+  width: 6px;
+  height: 16px;
+  background-color: #2563eb;
+  border-radius: 9999px;
+  margin-right: 8px;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 4px;
+}
+
+.info-value {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.info-full-width {
+  grid-column: 1 / -1;
+}
+
+.info-title-bar-green {
+  display: inline-block;
+  width: 6px;
+  height: 16px;
+  background-color: #22c55e;
+  border-radius: 9999px;
+  margin-right: 8px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.btn-add-address {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  background-color: #eff6ff;
+  color: #2563eb;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid #dbeafe;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-add-address:hover {
+  background-color: #dbeafe;
+}
+
+.btn-add-address svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+}
+
+.price-view-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.price-view-badge.live {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.price-view-badge.agent {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.price-view-badge.singapore {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+/* 响应式布局 */
+@media (min-width: 768px) {
+  .info-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .info-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+</style>
+
+<script src="/customer/i18n.js"></script>
+</head>
+
+<body>
+
+<!-- 公共布局容器 -->
+<div id="layout-container"></div>
+
+<!-- Main Content -->
+
+<div class="layout-main" style="display:none;" id="page-content">
+
+  <div class="layout-content-wrapper">
+
+<!-- Profile -->
+
+<div class="info-card">
+  <h4 class="info-title">
+    <span class="info-title-bar"></span><span data-i18n="基本信息">基本信息</span>
+  </h4>
+
+  <div class="info-grid">
+
+    <div class="info-item">
+      <div class="info-label" data-i18n="公司名称">公司名称</div>
+      <div class="info-value" id="profileCompany">-</div>
+    </div>
+
+    <div class="info-item">
+      <div class="info-label" data-i18n="联系人">联系人</div>
+      <div class="info-value" id="profileName">-</div>
+    </div>
+
+    <div class="info-item">
+      <div class="info-label" data-i18n="联系电话">联系电话</div>
+      <div class="info-value" id="profileContact">-</div>
+    </div>
+
+    <div class="info-item">
+      <div class="info-label" data-i18n="当前使用成本">当前使用成本</div>
+      <div class="info-value" id="profilePriceView">
+        <span class="price-view-badge live">直播成本</span>
+      </div>
+    </div>
+
+    <div class="info-item">
+      <div class="info-label" data-i18n="订单总数">订单总数</div>
+      <div class="info-value" id="profileOrderCount" style="font-size:18px; font-weight:700;">0</div>
+    </div>
+
+    <div class="info-item">
+      <div class="info-label" data-i18n="累计消费">累计消费</div>
+      <div class="info-value" id="profileTotalSpent" style="font-size:18px; font-weight:700; color:#2563eb;">RM 0.00</div>
+    </div>
+
+    <div class="info-item info-full-width">
+      <div class="info-label" data-i18n="店铺网址">店铺网址</div>
+      <div class="info-value" style="word-break: break-all;" id="profileShop">-</div>
+    </div>
+
+  </div>
+</div>
+
+
+
+<div class="section-header">
+  <h4 class="info-title" style="margin-bottom: 0;">
+    <span class="info-title-bar-green"></span><span data-i18n="地址簿">地址簿</span>
+  </h4>
+  <button class="btn-add-address" onclick="openAddressBook()">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+    <span data-i18n="新增地址">新增地址</span>
+  </button>
+</div>
+
+<div class="info-card">
+  <div class="address-box">
+    <div class="address-text" id="profileAddress">
+    </div>
+  </div>
+</div>
+
+  </div> <!-- end of layout-content-wrapper -->
+</div>
+
+<!-- Address Book Modal -->
+<div class="modal-overlay" id="addressBookModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 data-i18n="地址簿">地址簿</h3>
+      <button class="close-btn" onclick="closeAddressBook()">×</button>
+    </div>
+    <div class="modal-body" id="addressListContainer">
+      <div class="empty-address" data-i18n="加载中...">加载中...</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeAddressBook()" data-i18n="关闭">关闭</button>
+      <button class="btn-primary" onclick="openAddressForm()" data-i18n="添加新地址">添加新地址</button>
+    </div>
+  </div>
+</div>
+
+<!-- Address Form Modal -->
+<div class="modal-overlay" id="addressFormModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="addressFormTitle" data-i18n="添加地址">添加地址</h3>
+      <button class="close-btn" onclick="closeAddressForm()">×</button>
+    </div>
+    <div class="modal-body">
+      <form id="addressForm">
+        <input type="hidden" id="addr_id">
+        <div class="row">
+          <div class="form-group">
+            <label data-i18n="联系人姓名">联系人姓名</label>
+            <input type="text" id="addr_name" required>
+          </div>
+          <div class="form-group">
+            <label data-i18n="联系电话">联系电话</label>
+            <input type="text" id="addr_phone" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-i18n="所在地区 (Region)">所在地区 (Region)</label>
+          <input type="text" id="addr_region">
+        </div>
+        <div class="row">
+          <div class="form-group">
+            <label data-i18n="城市 (City)">城市 (City)</label>
+            <input type="text" id="addr_city">
+          </div>
+          <div class="form-group">
+            <label data-i18n="邮编 (Postcode)">邮编 (Postcode)</label>
+            <input type="text" id="addr_postcode">
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-i18n="详细地址">详细地址</label>
+          <input type="text" id="addr_address" required>
+        </div>
+        <div class="toggle">
+          <label data-i18n="设为默认地址">设为默认地址</label>
+          <label class="switch">
+            <input type="checkbox" id="addr_is_default">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeAddressForm()" data-i18n="取消">取消</button>
+      <button class="btn-primary" onclick="saveAddress()" data-i18n="保存">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 动态加载 layout.html
+fetch('/customer/layout.html')
+  .then(response => {
+    if (!response.ok) throw new Error('Network response was not ok');
+    return response.text();
+  })
+  .then(data => {
+    document.getElementById('layout-container').innerHTML = data;
+    // 提取并执行 layout.html 中的 script
+    const scripts = document.getElementById('layout-container').getElementsByTagName('script');
+    for (let script of scripts) {
+      const newScript = document.createElement('script');
+      newScript.text = script.text;
+      document.body.appendChild(newScript);
+    }
+    
+    // --- 注入全局顶部组件 ---
+    const pageContent = document.getElementById('page-content');
+    const headerTemplate = document.getElementById('layout-header-template');
+    if (headerTemplate) {
+      const headerClone = headerTemplate.content.cloneNode(true);
+      pageContent.insertBefore(headerClone, pageContent.firstChild);
+      
+      document.getElementById('global-header-title').innerText = window.t("/ 账号资料") || "/ 账号资料";
+    }
+    // ----------------------
+
+    if (window.updateLanguageDOM) window.updateLanguageDOM();
+
+    // 显示页面内容
+    pageContent.style.display = 'flex';
+  })
+  .catch(error => {
+    console.error('Error loading layout:', error);
+    document.getElementById('page-content').style.display = 'flex';
+  });
+
+function saveProfile(){
+  alert(window.t("个人资料已保存！"));
+}
+
+
+
+function loadProfile() {
+  const customerInfoStr = (localStorage.getItem("customer_info") || sessionStorage.getItem("customer_info"));
+  if (customerInfoStr) {
+    try {
+      const customer = JSON.parse(customerInfoStr);
+      const priceViewType = customer.price_view_type === 'agent'
+        ? 'agent'
+        : customer.price_view_type === 'singapore'
+          ? 'singapore'
+          : 'live';
+      const priceViewLabel = priceViewType === 'agent'
+        ? '代理成本'
+        : priceViewType === 'singapore'
+          ? '新加坡成本'
+          : '直播成本';
+      document.getElementById("profileName").innerText = customer.contact_name || "-";
+      document.getElementById("profileCompany").innerText = customer.company_name || "-";
+      document.getElementById("profileContact").innerText = customer.phone || "-";
+      document.getElementById("profilePriceView").innerHTML = `<span class="price-view-badge ${priceViewType}">${priceViewLabel}</span>`;
+      
+      const shopEl = document.getElementById("profileShop");
+      if (customer.shop_url && customer.shop_url.trim() !== '') {
+        const urls = customer.shop_url.split(',').map(u => u.trim()).filter(u => u !== '');
+        if (urls.length > 0) {
+          let html = '';
+          urls.forEach(u => {
+            let url = u;
+            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+              url = 'https://' + url;
+            }
+            html += `<div><a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#3b82f6; text-decoration:underline;">${u}</a></div>`;
+          });
+          shopEl.innerHTML = html;
+        } else {
+          shopEl.innerText = "-";
+        }
+      } else {
+        shopEl.innerText = "-";
+      }
+    } catch (e) {
+      console.error("Failed to parse customer info:", e);
+    }
+  } else {
+    // 未登录时重定向到登录页
+    window.location.href = "/customer/login";
+  }
+}
+
+// --- Address Book Logic ---
+let currentAddresses = [];
+
+function getCustomerId() {
+  return localStorage.getItem('customer_id') || sessionStorage.getItem('customer_id');
+}
+
+function openAddressBook() {
+  document.getElementById('addressBookModal').classList.add('active');
+  loadAddresses();
+}
+
+function closeAddressBook() {
+  document.getElementById('addressBookModal').classList.remove('active');
+}
+
+async function loadAddresses() {
+  const container = document.getElementById('addressListContainer');
+  const customerId = getCustomerId();
+  if (!customerId) return;
+  
+  container.innerHTML = `<div class="empty-address">${window.t('加载中...')}</div>`;
+  
+  try {
+    const res = await fetch(`/api/customers/${customerId}/addresses`);
+    if (!res.ok) throw new Error('获取地址失败');
+    const addresses = await res.json();
+    currentAddresses = addresses;
+    
+    if (addresses.length === 0) {
+      container.innerHTML = `<div class="empty-address">${window.t('暂无地址')}</div>`;
+      document.getElementById('profileAddress').innerText = window.t("暂无默认地址");
+      return;
+    }
+    
+    // 渲染地址列表
+    let html = '';
+    let defaultAddress = null;
+    
+    addresses.forEach(addr => {
+      if (addr.is_default) defaultAddress = addr;
+      
+      const addrJson = JSON.stringify(addr).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+      html += `
+        <div class="address-item ${addr.is_default ? 'default' : ''}">
+          ${addr.is_default ? `<div class="default-badge">${window.t('默认')}</div>` : ''}
+          <p class="addr-name">${addr.name} | ${addr.phone}</p>
+          <p>${addr.address}</p>
+          <div class="address-actions">
+            <button onclick="openAddressForm(${addrJson})">${window.t('编辑')}</button>
+            <button class="btn-delete" onclick="deleteAddress(${addr.id})">${window.t('删除')}</button>
+            ${!addr.is_default ? `<button onclick="setDefaultAddress(${addr.id})">${window.t('设为默认')}</button>` : ''}
+          </div>
+        </div>
+      `;
+    });
+    
+    container.innerHTML = html;
+    
+    if (defaultAddress) {
+      document.getElementById('profileAddress').innerHTML = `
+        <div style="font-weight:bold; margin-bottom:5px;">${defaultAddress.name} | ${defaultAddress.phone}</div>
+        <div>${defaultAddress.address}</div>
+      `;
+    } else {
+      document.getElementById('profileAddress').innerText = window.t("暂无默认地址");
+    }
+    
+  } catch (error) {
+    console.error(error);
+    container.innerHTML = `<div class="empty-address">${window.t('加载失败，请重试')}</div>`;
+  }
+}
+
+function openAddressForm(addr = null) {
+  const formModal = document.getElementById('addressFormModal');
+  const form = document.getElementById('addressForm');
+  const title = document.getElementById('addressFormTitle');
+  
+  form.reset();
+  
+  if (addr) {
+    title.innerText = window.t('编辑地址');
+    document.getElementById('addr_id').value = addr.id;
+    document.getElementById('addr_name').value = addr.name || '';
+    document.getElementById('addr_phone').value = addr.phone || '';
+    document.getElementById('addr_region').value = addr.region || '';
+    document.getElementById('addr_city').value = addr.city || '';
+    document.getElementById('addr_postcode').value = addr.postcode || '';
+    document.getElementById('addr_address').value = addr.address || '';
+    document.getElementById('addr_is_default').checked = !!addr.is_default;
+  } else {
+    title.innerText = window.t('添加地址');
+    document.getElementById('addr_id').value = '';
+    if (currentAddresses.length === 0) {
+      document.getElementById('addr_is_default').checked = true;
+    }
+  }
+  
+  formModal.classList.add('active');
+}
+
+function closeAddressForm() {
+  document.getElementById('addressFormModal').classList.remove('active');
+}
+
+async function saveAddress() {
+  const customerId = getCustomerId();
+  if (!customerId) return;
+  
+  const id = document.getElementById('addr_id').value;
+  const name = document.getElementById('addr_name').value.trim();
+  const phone = document.getElementById('addr_phone').value.trim();
+  const address = document.getElementById('addr_address').value.trim();
+  
+  if (!name || !phone || !address) {
+    alert(window.t("请填写完整的联系人、电话和详细地址"));
+    return;
+  }
+  
+  const data = {
+    name,
+    phone,
+    region: document.getElementById('addr_region').value.trim(),
+    city: document.getElementById('addr_city').value.trim(),
+    postcode: document.getElementById('addr_postcode').value.trim(),
+    address,
+    is_default: document.getElementById('addr_is_default').checked ? 1 : 0
+  };
+  
+  const url = id 
+    ? `/api/customers/${customerId}/addresses/${id}` 
+    : `/api/customers/${customerId}/addresses`;
+  const method = id ? 'PUT' : 'POST';
+  
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.message || '保存失败');
+    }
+    
+    closeAddressForm();
+    loadAddresses();
+  } catch (error) {
+    console.error(error);
+    alert(error.message);
+  }
+}
+
+async function deleteAddress(id) {
+  if (!confirm(window.t("确定要删除该地址吗？"))) return;
+  const customerId = getCustomerId();
+  if (!customerId) return;
+  
+  try {
+    const res = await fetch(`/api/customers/${customerId}/addresses/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('删除失败');
+    loadAddresses();
+  } catch (error) {
+    console.error(error);
+    alert(error.message);
+  }
+}
+
+async function setDefaultAddress(id) {
+  const customerId = getCustomerId();
+  if (!customerId) return;
+  
+  const addr = currentAddresses.find(a => a.id === id);
+  if (!addr) return;
+  
+  const data = { ...addr, is_default: 1 };
+  
+  try {
+    const res = await fetch(`/api/customers/${customerId}/addresses/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('设置默认地址失败');
+    loadAddresses();
+  } catch (error) {
+    console.error(error);
+    alert(error.message);
+  }
+}
+// ----------------------------
+
+window.onload = function(){
+  loadProfile();
+  
+  // 初次加载默认地址到外层
+  const customerId = getCustomerId();
+  if (customerId) {
+    fetch(`/api/customers/${customerId}/addresses`)
+      .then(res => res.json())
+      .then(addresses => {
+        const defaultAddr = addresses.find(a => a.is_default);
+        if (defaultAddr) {
+          document.getElementById('profileAddress').innerHTML = `
+            <div style="font-weight:bold; margin-bottom:5px;">${defaultAddr.name} | ${defaultAddr.phone}</div>
+            <div>${defaultAddr.address}</div>
+          `;
+        } else {
+          document.getElementById('profileAddress').innerText = window.t("暂无默认地址");
+        }
+      })
+      .catch(e => console.error('加载地址失败:', e));
+
+    // 加载订单统计
+    fetch(`/api/orders?customer_id=${customerId}`)
+      .then(res => res.json())
+      .then(response => {
+        const data = response.data;
+        if (Array.isArray(data)) {
+          const orderCount = data.length;
+          const totalSpent = data.reduce((sum, order) => {
+            const amount = parseFloat(order.total) || 0;
+            return sum + amount;
+          }, 0);
+          
+          document.getElementById('profileOrderCount').innerText = orderCount;
+          document.getElementById('profileTotalSpent').innerText = `RM ${totalSpent.toFixed(2)}`;
+        }
+      })
+      .catch(e => console.error('加载订单统计失败:', e));
+  }
+}
+
+lucide.createIcons();
+ 
+</script>
+
+</body>
+</html>

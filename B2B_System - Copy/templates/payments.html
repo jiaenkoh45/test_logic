@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="turbo-cache-control" content="no-cache">
+    <title>B2B系统 - 收款管理</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1a2a6c',
+                    }
+                }
+            }
+        }
+    </script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.4/dist/turbo.es2017-esm.js"></script>
+    <script src="/static/js/components.js"></script>
+    <style>
+        .glass-modal {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased h-screen overflow-hidden">
+
+    <div class="flex h-full">
+        <!-- 使用自定义组件加载侧边栏 -->
+        <b2b-sidebar></b2b-sidebar>
+
+        <!-- 主内容区 -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <!-- 使用自定义组件加载顶部导航栏 -->
+            <b2b-header title="收款管理"></b2b-header>
+
+            <!-- 主内容区 -->
+            <main class="flex-1 overflow-y-auto p-6 bg-gray-50">
+                <div class="mb-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">收款管理</h2>
+                        <p class="text-sm text-gray-500 mt-1">录入收款、上传凭证，并对收款分配到订单（自动冲账 + 手动调整）。</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <div class="relative">
+                                <select id="customerFilter" class="w-72 px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm transition-all bg-white">
+                                    <option value="">全部客户</option>
+                                </select>
+                            </div>
+                            <div class="relative">
+                                <input type="text" id="keywordInput" placeholder="搜索 Ref / 备注 / 客户名" class="w-72 pl-10 pr-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm transition-all">
+                                <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button id="searchBtn" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all duration-200 shadow-sm flex items-center justify-center">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                搜索
+                            </button>
+                            <button id="addPaymentBtn" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-all duration-200 shadow-sm flex items-center justify-center">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                                新增收款
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 未结清订单（先选客户后显示） -->
+                <div id="unpaidOrdersSection" class="hidden mb-6 bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div>
+                            <div class="text-sm font-bold text-gray-800">未结清订单（未付款）</div>
+                            <div class="text-xs text-gray-500 mt-0.5">先选择客户，这里会列出该客户未结清金额 &gt; 0 的订单。勾选后可用于“指定订单付款”。</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="text-xs text-gray-500">已选 <span id="selectedOrdersCount" class="font-bold text-gray-700">0</span> 单</div>
+                            <button id="clearSelectedOrdersBtn" type="button" class="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                                清空勾选
+                            </button>
+                            <button id="createPaymentForSelectedBtn" type="button" class="px-4 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-all duration-200 shadow-lg shadow-emerald-600/15 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                为选中订单创建收款
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-white border-b border-gray-100">
+                                <tr>
+                                    <th class="px-6 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider w-12">
+                                        <input id="selectAllUnpaidOrders" type="checkbox" class="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500" title="全选/取消全选">
+                                    </th>
+                                    <th class="px-6 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">订单ID</th>
+                                    <th class="px-6 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">日期</th>
+                                    <th class="px-6 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">总额</th>
+                                    <th class="px-6 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">未结清</th>
+                                </tr>
+                            </thead>
+                            <tbody id="unpaidOrdersTableBody" class="divide-y divide-gray-100">
+                                <tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 text-sm">请选择客户</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">日期</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">Ref</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">客户</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">金额</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">已分配</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">未分配</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">凭证</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">创建时间</th>
+                                    <th class="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="paymentsTableBody" class="divide-y divide-gray-100">
+                                <tr>
+                                    <td colspan="9" class="px-6 py-10 text-center text-gray-500 text-sm">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="px-6 py-4 border-t border-gray-100 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-sm text-gray-500" id="paginationInfo">-</div>
+                        <div class="flex items-center gap-2">
+                            <button id="prevPageBtn" class="px-3 py-2 text-sm font-medium bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">上一页</button>
+                            <div class="text-sm text-gray-600 font-medium px-2" id="pageBadge">1 / 1</div>
+                            <button id="nextPageBtn" class="px-3 py-2 text-sm font-medium bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">下一页</button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 新增收款 Modal -->
+    <div id="addPaymentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-lg rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800">新增收款</h3>
+                    <p id="addPaymentSubtitle" class="text-xs text-gray-500 mt-0.5">先上传凭证，再提交创建收款（默认自动冲账）。</p>
+                </div>
+                <button id="closeAddPaymentModalBtn" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="addPaymentForm" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">客户</label>
+                        <select name="customer_id" id="addPaymentCustomerSelect" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm bg-white">
+                            <option value="">请选择客户</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">收款日期</label>
+                        <input type="date" name="payment_date" id="addPaymentDateInput" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">金额</label>
+                        <input type="number" name="amount" id="addPaymentAmountInput" step="0.01" min="0.01" required class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="例如 2676.85">
+                        <div id="selectedOrdersHint" class="text-xs text-gray-500 mt-1 hidden">
+                            已选订单：<span id="selectedOrdersHintCount" class="font-bold text-gray-700">0</span> 单，
+                            未结清合计：<span id="selectedOrdersHintTotal" class="font-bold text-gray-700">RM 0.00</span>
+                            （金额会自动带入，可修改；分配金额默认 0，可在下一步“分配”里填写）
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-gray-700 mb-1">Ref（自动生成）</label>
+                        <input type="text" name="ref" id="addPaymentRefInput" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 bg-gray-100 text-gray-700 cursor-not-allowed outline-none transition-all text-sm" placeholder="自动生成 OR-YYYYMMDD-000001" disabled>
+                        <div class="text-xs text-gray-500 mt-1">系统会自动生成 Ref（不可编辑）。</div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">备注（可选）</label>
+                    <input type="text" name="description" id="addPaymentDescInput" class="w-full px-4 py-2.5 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm" placeholder="默认：Payment For Account">
+                </div>
+                <div class="space-y-2">
+                    <label class="block text-sm font-bold text-gray-700">收款凭证（必填）</label>
+                    <div class="flex items-center gap-3">
+                        <input type="file" id="addPaymentReceiptFile" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf" class="hidden">
+                        <button type="button" id="uploadReceiptBtn" class="px-4 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors">
+                            上传凭证
+                        </button>
+                        <input type="hidden" name="receipt_url" id="addPaymentReceiptUrl">
+                        <div id="uploadedReceiptInfo" class="text-sm text-gray-600 truncate flex-1">未上传</div>
+                    </div>
+                    <div class="text-xs text-gray-500">支持图片/PDF。上传成功后会生成链接。</div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3">
+                    <button type="button" id="cancelAddPaymentBtn" class="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">取消</button>
+                    <button type="submit" id="submitAddPaymentBtn" class="px-5 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-all duration-200 shadow-lg shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                        确认创建
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑分配 Modal -->
+    <div id="allocationsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div class="glass-modal w-full max-w-4xl rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[90vh]">
+            <div class="px-6 py-5 border-b border-white/20 flex items-center justify-between">
+                <div class="min-w-0">
+                    <h3 class="text-lg font-bold text-gray-800">编辑分配</h3>
+                    <p class="text-xs text-gray-500 mt-0.5 truncate" id="allocationsPaymentLabel">-</p>
+                </div>
+                <button id="closeAllocationsModalBtn" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="bg-white/70 border border-white/30 rounded-xl p-4">
+                        <div class="text-xs text-gray-500">收款金额</div>
+                        <div class="text-xl font-bold text-gray-800 mt-1" id="allocPaymentAmount">RM 0.00</div>
+                        <div class="text-xs text-gray-500 mt-2">分配合计：<span class="font-bold text-gray-700" id="allocTotalSum">0.00</span></div>
+                        <div class="text-xs mt-1" id="allocDiffHint"></div>
+                    </div>
+                    <div class="lg:col-span-2 bg-white/70 border border-white/30 rounded-xl p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <div class="text-sm font-bold text-gray-800">分配明细</div>
+                                <div class="text-xs text-gray-500">合计必须等于收款金额（后端会强校验）。</div>
+                            </div>
+                            <button type="button" id="addAllocRowBtn" class="px-3 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors">
+                                + 新增一行
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left whitespace-nowrap">
+                                <thead class="bg-gray-50/60 border border-gray-100 rounded-lg">
+                                    <tr>
+                                        <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">订单</th>
+                                        <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">未结清</th>
+                                        <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">分配金额</th>
+                                        <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="allocRowsBody" class="divide-y divide-gray-100 bg-white/50 border border-gray-100 rounded-lg">
+                                    <tr><td colspan="4" class="px-4 py-6 text-center text-gray-500 text-sm">加载中...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white/70 border border-white/30 rounded-xl p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-bold text-gray-800">客户订单参考</div>
+                            <div class="text-xs text-gray-500">从该客户订单计算未结清（会排除当前收款）。</div>
+                        </div>
+                        <div class="text-xs text-gray-500" id="ordersOutstandingHint">-</div>
+                    </div>
+                    <div class="mt-3 overflow-x-auto">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="bg-gray-50 border-b border-gray-100">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">订单ID</th>
+                                    <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">日期</th>
+                                    <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">总额</th>
+                                    <th class="px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">未结清</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ordersOutstandingBody" class="divide-y divide-gray-100">
+                                <tr><td colspan="4" class="px-4 py-6 text-center text-gray-500 text-sm">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t border-white/20 bg-white/60 flex items-center justify-end gap-3">
+                <button type="button" id="cancelAllocBtn" class="px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">取消</button>
+                <button type="button" id="saveAllocBtn" class="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-all duration-200 shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                    保存分配
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+        const isPaymentsPage = () => window.location.pathname === '/payments.html' || window.location.pathname === '/payments';
+
+        const state = {
+            customers: [],
+            payments: [],
+            pagination: { page: 1, limit: 20, total: 0, total_pages: 0 },
+            filters: { customer_id: '', keyword: '' },
+            currentPayment: null,
+            ordersWithOutstanding: [],
+            allocations: [],
+            // 未结清订单（用于“勾选订单创建收款”）
+            unpaidOrders: [],
+            selectedUnpaidOrderIds: new Set(),
+            createFromSelected: false,
+            presetAllocations: null, // { paymentId, allocations: [{order_id, amount}] }
+        };
+
+        const setModalOpen = (modalEl, open) => {
+            if (!modalEl) return;
+            modalEl.style.removeProperty('display');
+            if (open) {
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+            } else {
+                modalEl.classList.add('hidden');
+                modalEl.classList.remove('flex');
+            }
+            const contentEl = modalEl.querySelector('.glass-modal');
+            if (contentEl) {
+                contentEl.style.removeProperty('display');
+                contentEl.classList.remove('hidden');
+            }
+        };
+
+        const closePaymentsOverlays = () => {
+            setModalOpen(document.getElementById('addPaymentModal'), false);
+            setModalOpen(document.getElementById('allocationsModal'), false);
+            if (window.CustomConfirm?.forceClose) {
+                window.CustomConfirm.forceClose();
+            }
+        };
+
+        const formatCurrency = (amount) => 'RM ' + Number(amount || 0).toFixed(2);
+
+        const formatDateShort = (dateStr) => {
+            if (!dateStr) return '-';
+            return String(dateStr).slice(0, 10);
+        };
+
+        const formatDateTime = (dateStr) => {
+            if (!dateStr) return '-';
+            try {
+                const d = new Date(dateStr);
+                return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '-');
+            } catch (e) {
+                return dateStr;
+            }
+        };
+
+        const escapeHtml = (str) => {
+            return String(str || '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        };
+
+        const getCustomerNameById = (customerId) => {
+            const c = state.customers.find(x => String(x.id) === String(customerId));
+            return c?.company_name || `客户#${customerId}`;
+        };
+
+        const loadCustomers = async () => {
+            try {
+                const res = await fetch('/api/customers');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                state.customers = await res.json();
+                renderCustomerSelects();
+            } catch (e) {
+                console.error('Load customers failed:', e);
+                if (window.Toast) window.Toast.error('加载客户失败');
+            }
+        };
+
+        const renderCustomerSelects = () => {
+            const filter = document.getElementById('customerFilter');
+            const addSelect = document.getElementById('addPaymentCustomerSelect');
+            if (!filter || !addSelect) return;
+
+            const currentFilterVal = filter.value;
+            const currentAddVal = addSelect.value;
+
+            const options = state.customers.map(c => `<option value="${c.id}">${escapeHtml(c.company_name || ('客户#' + c.id))}</option>`).join('');
+            filter.innerHTML = `<option value="">全部客户</option>` + options;
+            addSelect.innerHTML = `<option value="">请选择客户</option>` + options;
+
+            if (currentFilterVal) filter.value = currentFilterVal;
+            if (currentAddVal) addSelect.value = currentAddVal;
+        };
+
+        const buildPaymentsQuery = (page) => {
+            const params = new URLSearchParams();
+            params.set('page', String(page || 1));
+            params.set('limit', String(state.pagination.limit || 20));
+            if (state.filters.customer_id) params.set('customer_id', state.filters.customer_id);
+            if (state.filters.keyword) params.set('keyword', state.filters.keyword);
+            return params.toString();
+        };
+
+        const loadPayments = async (page = 1) => {
+            const tbody = document.getElementById('paymentsTableBody');
+            if (tbody) {
+                tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-10 text-center text-gray-500 text-sm">加载中...</td></tr>`;
+            }
+
+            try {
+                const res = await fetch(`/api/payments?${buildPaymentsQuery(page)}`);
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                state.payments = data.data || [];
+                state.pagination = data.pagination || { page: 1, limit: 20, total: 0, total_pages: 0 };
+                renderPayments();
+                renderPagination();
+            } catch (e) {
+                console.error('Load payments failed:', e);
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-10 text-center text-red-500 text-sm">加载失败：${escapeHtml(e.message)}</td></tr>`;
+                }
+                if (window.Toast) window.Toast.error(e.message || '加载收款失败');
+            }
+        };
+
+        const renderPayments = () => {
+            const tbody = document.getElementById('paymentsTableBody');
+            if (!tbody) return;
+
+            if (!state.payments.length) {
+                tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-10 text-center text-gray-500 text-sm">暂无收款记录</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = state.payments.map(p => {
+                const receiptUrl = p.receipt_url || '';
+                const receiptLink = receiptUrl
+                    ? `<a href="${receiptUrl}" target="_blank" class="text-blue-600 hover:text-blue-900 transition-colors bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg inline-flex">查看</a>`
+                    : `<span class="text-gray-400">-</span>`;
+
+                const unallocated = Number(p.unallocated_amount || 0);
+                const unallocatedBadge = unallocated > 0.009
+                    ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">${formatCurrency(unallocated)}</span>`
+                    : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${formatCurrency(unallocated)}</span>`;
+
+                return `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 text-sm font-medium text-gray-900">${escapeHtml(formatDateShort(p.payment_date))}</td>
+                        <td class="px-6 py-4 text-sm text-gray-800">${escapeHtml(p.ref || '-')}</td>
+                        <td class="px-6 py-4 text-sm text-gray-800">${escapeHtml(p.customer_name || getCustomerNameById(p.customer_id))}</td>
+                        <td class="px-6 py-4 text-sm font-bold text-gray-900">${formatCurrency(p.amount)}</td>
+                        <td class="px-6 py-4 text-sm text-gray-700">${formatCurrency(p.allocated_amount || 0)}</td>
+                        <td class="px-6 py-4 text-sm">${unallocatedBadge}</td>
+                        <td class="px-6 py-4 text-sm">${receiptLink}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500">${escapeHtml(formatDateTime(p.created_at))}</td>
+                        <td class="px-6 py-4 text-sm text-right font-medium">
+                            <div class="flex items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    data-action="alloc"
+                                    data-id="${p.id}"
+                                    class="text-blue-600 hover:text-blue-900 transition-colors bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg inline-flex"
+                                >分配</button>
+                                <button
+                                    type="button"
+                                    data-action="delete"
+                                    data-id="${p.id}"
+                                    class="text-red-600 hover:text-red-800 transition-colors bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg inline-flex"
+                                >删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        const renderPagination = () => {
+            const info = document.getElementById('paginationInfo');
+            const badge = document.getElementById('pageBadge');
+            const prevBtn = document.getElementById('prevPageBtn');
+            const nextBtn = document.getElementById('nextPageBtn');
+
+            const page = Number(state.pagination.page || 1);
+            const totalPages = Number(state.pagination.total_pages || 0) || 1;
+            const total = Number(state.pagination.total || 0);
+            const limit = Number(state.pagination.limit || 20);
+
+            if (info) {
+                const from = total === 0 ? 0 : (page - 1) * limit + 1;
+                const to = Math.min(page * limit, total);
+                info.textContent = `显示 ${from}-${to} / 共 ${total} 条`;
+            }
+            if (badge) badge.textContent = `${page} / ${totalPages}`;
+            if (prevBtn) prevBtn.disabled = page <= 1;
+            if (nextBtn) nextBtn.disabled = page >= totalPages;
+        };
+
+        const getToday = () => {
+            const d = new Date();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        };
+
+        const resetAddPaymentForm = () => {
+            const form = document.getElementById('addPaymentForm');
+            if (!form) return;
+            form.reset();
+            document.getElementById('addPaymentDateInput').value = getToday();
+            document.getElementById('addPaymentReceiptUrl').value = '';
+            const refInput = document.getElementById('addPaymentRefInput');
+            if (refInput) refInput.value = '';
+            const info = document.getElementById('uploadedReceiptInfo');
+            if (info) info.textContent = '未上传';
+            const submitBtn = document.getElementById('submitAddPaymentBtn');
+            if (submitBtn) submitBtn.disabled = false;
+        };
+
+        const setAddPaymentCustomerDisabled = (disabled) => {
+            const sel = document.getElementById('addPaymentCustomerSelect');
+            if (!sel) return;
+            sel.disabled = !!disabled;
+            sel.classList.toggle('bg-gray-100', !!disabled);
+            sel.classList.toggle('cursor-not-allowed', !!disabled);
+        };
+
+        const getSelectedOrdersOutstandingTotal = () => {
+            let sum = 0;
+            const selected = state.selectedUnpaidOrderIds || new Set();
+            const list = state.unpaidOrders || [];
+            const byId = new Map(list.map(o => [String(o.id), Number(o.outstanding || 0)]));
+            selected.forEach(id => {
+                sum += Number(byId.get(String(id)) || 0);
+            });
+            return Number(sum.toFixed(2));
+        };
+
+        const openAddPaymentModal = (mode = 'manual') => {
+            resetAddPaymentForm();
+            state.createFromSelected = mode === 'selected';
+
+            const subtitleEl = document.getElementById('addPaymentSubtitle');
+            if (subtitleEl) {
+                subtitleEl.textContent = state.createFromSelected
+                    ? '你已勾选未结清订单。创建后会自动打开“分配”窗口，你可手动指定订单付款（默认金额为 0）。'
+                    : '先上传凭证，再提交创建收款（默认自动冲账；如需指定订单，可创建后点“分配”调整）。';
+            }
+
+            // 显示“已选订单数量”
+            const hintEl = document.getElementById('selectedOrdersHint');
+            const hintCountEl = document.getElementById('selectedOrdersHintCount');
+            const hintTotalEl = document.getElementById('selectedOrdersHintTotal');
+            const amtInput = document.getElementById('addPaymentAmountInput');
+            if (hintEl && hintCountEl) {
+                if (state.createFromSelected) {
+                    hintCountEl.textContent = String(state.selectedUnpaidOrderIds.size || 0);
+                    const totalOutstanding = getSelectedOrdersOutstandingTotal();
+                    if (hintTotalEl) hintTotalEl.textContent = formatCurrency(totalOutstanding);
+                    // 金额自动带入“未结清合计”，用户仍可修改
+                    if (amtInput) amtInput.value = totalOutstanding > 0 ? totalOutstanding.toFixed(2) : '';
+                    hintEl.classList.remove('hidden');
+                } else {
+                    hintEl.classList.add('hidden');
+                }
+            }
+
+            // 若从“勾选订单”入口创建：强制客户=当前筛选客户
+            const addCustomerSel = document.getElementById('addPaymentCustomerSelect');
+            if (state.createFromSelected) {
+                const cid = state.filters.customer_id || '';
+                if (addCustomerSel) addCustomerSel.value = cid;
+                setAddPaymentCustomerDisabled(true);
+            } else {
+                setAddPaymentCustomerDisabled(false);
+            }
+
+            setModalOpen(document.getElementById('addPaymentModal'), true);
+            // 自动生成 Ref（打开弹窗后立刻请求一次；以及日期变化时也会刷新）
+            refreshNextRef();
+        };
+
+        const refreshNextRef = async () => {
+            const refInput = document.getElementById('addPaymentRefInput');
+            const date = document.getElementById('addPaymentDateInput')?.value || '';
+            if (!refInput) return;
+            try {
+                refInput.value = '生成中...';
+                const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+                const res = await fetch(`/api/payments/next-ref${qs}`);
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);
+                refInput.value = payload.ref || '';
+            } catch (e) {
+                console.error('Fetch next ref failed:', e);
+                refInput.value = '';
+            }
+        };
+
+        const uploadReceipt = async (file) => {
+            if (!file) return;
+            const uploadBtn = document.getElementById('uploadReceiptBtn');
+            const info = document.getElementById('uploadedReceiptInfo');
+            const urlInput = document.getElementById('addPaymentReceiptUrl');
+
+            try {
+                if (uploadBtn) {
+                    uploadBtn.disabled = true;
+                    uploadBtn.textContent = '上传中...';
+                }
+                if (info) info.textContent = '上传中...';
+                if (urlInput) urlInput.value = '';
+
+                const formData = new FormData();
+                formData.append('receipt', file);
+                const res = await fetch('/api/payments/upload-receipt', {
+                    method: 'POST',
+                    body: formData
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(payload.message || `HTTP ${res.status}`);
+                }
+
+                const receiptUrl = payload.receipt_url || '';
+                if (urlInput) urlInput.value = receiptUrl;
+                if (info) {
+                    const name = payload.original_name || file.name || '凭证';
+                    info.innerHTML = `<a href="${receiptUrl}" target="_blank" class="text-blue-700 hover:text-blue-900 font-medium">${escapeHtml(name)}</a>`;
+                }
+                if (window.Toast) window.Toast.success(payload.message || '上传成功');
+            } catch (e) {
+                console.error('Upload receipt failed:', e);
+                if (info) info.textContent = '上传失败';
+                if (window.Toast) window.Toast.error(e.message || '上传失败');
+            } finally {
+                if (uploadBtn) {
+                    uploadBtn.disabled = false;
+                    uploadBtn.textContent = '上传凭证';
+                }
+            }
+        };
+
+        const submitAddPayment = async () => {
+            const customerId = document.getElementById('addPaymentCustomerSelect')?.value;
+            const paymentDate = document.getElementById('addPaymentDateInput')?.value;
+            const amount = document.getElementById('addPaymentAmountInput')?.value;
+            const ref = document.getElementById('addPaymentRefInput')?.value;
+            const desc = document.getElementById('addPaymentDescInput')?.value;
+            const receiptUrl = document.getElementById('addPaymentReceiptUrl')?.value;
+
+            if (!customerId) {
+                if (window.Toast) window.Toast.error('请选择客户');
+                return;
+            }
+            if (!paymentDate) {
+                if (window.Toast) window.Toast.error('请选择收款日期');
+                return;
+            }
+            if (!amount || Number(amount) <= 0) {
+                if (window.Toast) window.Toast.error('请输入有效金额');
+                return;
+            }
+            if (!receiptUrl) {
+                if (window.Toast) window.Toast.error('请先上传收款凭证');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitAddPaymentBtn');
+            try {
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = '提交中...';
+                }
+
+                const res = await fetch('/api/payments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customer_id: Number(customerId),
+                        payment_date: paymentDate,
+                        amount: Number(amount),
+                        ref: ref || '',
+                        description: desc || '',
+                        receipt_url: receiptUrl
+                    })
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);
+
+                if (window.Toast) window.Toast.success(payload.message || '创建成功');
+                closePaymentsOverlays();
+
+                // 若是“勾选订单创建收款”，创建完成后自动打开“分配”窗口，并把勾选订单预填到分配行里（金额默认 0）
+                const createdPaymentId = payload?.payment?.id;
+                const shouldPreset = state.createFromSelected && createdPaymentId && state.selectedUnpaidOrderIds.size > 0;
+                if (shouldPreset) {
+                    state.presetAllocations = {
+                        paymentId: String(createdPaymentId),
+                        allocations: Array.from(state.selectedUnpaidOrderIds).map(oid => ({ order_id: oid, amount: '' }))
+                    };
+                    // 创建后清空勾选（避免重复）
+                    state.selectedUnpaidOrderIds.clear();
+                    updateSelectedOrdersUI();
+                }
+
+                await loadPayments(1);
+
+                if (shouldPreset) {
+                    await openAllocationsModal(createdPaymentId);
+                }
+            } catch (e) {
+                console.error('Create payment failed:', e);
+                if (window.Toast) window.Toast.error(e.message || '创建收款失败');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '确认创建';
+                }
+            }
+        };
+
+        const computeCustomerOutstanding = async (customerId, excludePaymentId) => {
+            // 1) orders
+            const ordersRes = await fetch(`/api/orders?customer_id=${encodeURIComponent(customerId)}`);
+            const ordersPayload = await ordersRes.json().catch(() => ({}));
+            if (!ordersRes.ok) throw new Error(ordersPayload.message || `HTTP ${ordersRes.status}`);
+            const orders = Array.isArray(ordersPayload) ? ordersPayload : (ordersPayload.data || []);
+
+            // 2) all payments (paged)
+            const allPayments = [];
+            let page = 1;
+            const limit = 100;
+            let totalPages = 1;
+
+            while (page <= totalPages && page <= 10) { // safety cap 1000 records
+                const res = await fetch(`/api/payments?customer_id=${encodeURIComponent(customerId)}&page=${page}&limit=${limit}`);
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);
+                const list = payload.data || [];
+                const pag = payload.pagination || {};
+                totalPages = Number(pag.total_pages || 1) || 1;
+
+                list.forEach(p => {
+                    if (excludePaymentId && String(p.id) === String(excludePaymentId)) return;
+                    allPayments.push(p);
+                });
+
+                page += 1;
+            }
+
+            const allocationSumByOrder = {};
+
+            const fetchAllocations = async (paymentId) => {
+                const res = await fetch(`/api/payments/${paymentId}/allocations`);
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);
+                const allocs = payload.allocations || [];
+                allocs.forEach(a => {
+                    const orderId = String(a.order_id || '');
+                    const amt = Number(a.amount || 0);
+                    if (!orderId) return;
+                    allocationSumByOrder[orderId] = (allocationSumByOrder[orderId] || 0) + amt;
+                });
+            };
+
+            // 3) batch fetch allocations
+            const ids = allPayments.map(p => p.id);
+            const batchSize = 8;
+            for (let i = 0; i < ids.length; i += batchSize) {
+                const batch = ids.slice(i, i + batchSize);
+                await Promise.all(batch.map(id => fetchAllocations(id).catch(() => null)));
+            }
+
+            const enriched = orders.map(o => {
+                const oid = String(o.id || '');
+                const total = Number(o.total || 0);
+                const allocated = Number(allocationSumByOrder[oid] || 0);
+                const outstanding = Math.max(total - allocated, 0);
+                return {
+                    id: o.id,
+                    date: o.date || o.created_at || '',
+                    total,
+                    outstanding: Number(outstanding.toFixed(2))
+                };
+            });
+
+            enriched.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id)));
+            return enriched;
+        };
+
+        const renderOutstandingOrdersTable = () => {
+            const tbody = document.getElementById('ordersOutstandingBody');
+            const hint = document.getElementById('ordersOutstandingHint');
+            if (!tbody) return;
+
+            if (!state.ordersWithOutstanding.length) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-gray-500 text-sm">暂无订单</td></tr>`;
+                if (hint) hint.textContent = '0 条';
+                return;
+            }
+
+            const totalOutstanding = state.ordersWithOutstanding.reduce((sum, o) => sum + Number(o.outstanding || 0), 0);
+            if (hint) hint.textContent = `共 ${state.ordersWithOutstanding.length} 条，未结清合计 ${formatCurrency(totalOutstanding)}`;
+
+            tbody.innerHTML = state.ordersWithOutstanding.map(o => {
+                const badge = Number(o.outstanding || 0) > 0.009
+                    ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">${formatCurrency(o.outstanding)}</span>`
+                    : `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${formatCurrency(o.outstanding)}</span>`;
+
+                return `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-4 py-3 text-sm font-medium text-gray-900">${escapeHtml(o.id)}</td>
+                        <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(formatDateShort(o.date))}</td>
+                        <td class="px-4 py-3 text-sm text-gray-800">${formatCurrency(o.total)}</td>
+                        <td class="px-4 py-3 text-sm">${badge}</td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        const buildOrderOptionsHtml = (selectedOrderId) => {
+            const opts = state.ordersWithOutstanding.map(o => {
+                const selected = String(selectedOrderId) === String(o.id) ? 'selected' : '';
+                const label = `${o.id}（未结清 ${Number(o.outstanding || 0).toFixed(2)} / 总额 ${Number(o.total || 0).toFixed(2)}）`;
+                return `<option value="${escapeHtml(o.id)}" ${selected}>${escapeHtml(label)}</option>`;
+            }).join('');
+            return `<option value="">请选择订单</option>` + opts;
+        };
+
+        const renderAllocationRows = () => {
+            const tbody = document.getElementById('allocRowsBody');
+            if (!tbody) return;
+
+            if (!Array.isArray(state.allocations)) state.allocations = [];
+            if (state.allocations.length === 0) {
+                state.allocations = [{ order_id: '', amount: '' }];
+            }
+
+            tbody.innerHTML = state.allocations.map((a, idx) => {
+                const selectedOrder = a.order_id || '';
+                const orderInfo = state.ordersWithOutstanding.find(o => String(o.id) === String(selectedOrder));
+                const outstandingText = orderInfo ? formatCurrency(orderInfo.outstanding) : '-';
+
+                return `
+                    <tr data-row-idx="${idx}">
+                        <td class="px-4 py-3 align-top">
+                            <select class="alloc-order w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
+                                ${buildOrderOptionsHtml(selectedOrder)}
+                            </select>
+                        </td>
+                        <td class="px-4 py-3 align-top text-sm text-gray-700">
+                            <span class="alloc-outstanding">${escapeHtml(outstandingText)}</span>
+                        </td>
+                        <td class="px-4 py-3 align-top">
+                            <input type="number" step="0.01" min="0" class="alloc-amount w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" value="${escapeHtml(a.amount ?? '')}" placeholder="0.00">
+                        </td>
+                        <td class="px-4 py-3 align-top text-right">
+                            <button type="button" class="remove-alloc-row text-red-600 hover:text-red-800 transition-colors bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg inline-flex">删除</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            updateAllocTotals();
+        };
+
+        const updateAllocTotals = () => {
+            const totalEl = document.getElementById('allocTotalSum');
+            const diffEl = document.getElementById('allocDiffHint');
+            const paymentAmount = Number(state.currentPayment?.amount || 0);
+
+            const tbody = document.getElementById('allocRowsBody');
+            let sum = 0;
+            if (tbody) {
+                tbody.querySelectorAll('tr').forEach(tr => {
+                    const amountInput = tr.querySelector('.alloc-amount');
+                    const amt = Number(amountInput?.value || 0);
+                    if (!Number.isNaN(amt)) sum += amt;
+                });
+            }
+            sum = Number(sum.toFixed(2));
+
+            if (totalEl) totalEl.textContent = sum.toFixed(2);
+
+            const diff = Number((sum - paymentAmount).toFixed(2));
+            if (diffEl) {
+                if (Math.abs(diff) < 0.01) {
+                    diffEl.className = 'text-xs mt-1 text-emerald-700 font-medium';
+                    diffEl.textContent = '合计正确：已等于收款金额';
+                } else if (diff > 0) {
+                    diffEl.className = 'text-xs mt-1 text-red-700 font-medium';
+                    diffEl.textContent = `合计超出：+${diff.toFixed(2)}`;
+                } else {
+                    diffEl.className = 'text-xs mt-1 text-amber-700 font-medium';
+                    diffEl.textContent = `合计不足：${diff.toFixed(2)}`;
+                }
+            }
+
+            const saveBtn = document.getElementById('saveAllocBtn');
+            if (saveBtn) {
+                saveBtn.disabled = paymentAmount <= 0;
+            }
+        };
+
+        const openAllocationsModal = async (paymentId) => {
+            const payment = state.payments.find(p => String(p.id) === String(paymentId));
+            if (!payment) return;
+            state.currentPayment = payment;
+            state.allocations = [];
+            state.ordersWithOutstanding = [];
+
+            const labelEl = document.getElementById('allocationsPaymentLabel');
+            const amtEl = document.getElementById('allocPaymentAmount');
+            if (labelEl) {
+                labelEl.textContent = `${payment.customer_name || getCustomerNameById(payment.customer_id)} · ${formatDateShort(payment.payment_date)} · Ref: ${payment.ref || '-'}`;
+            }
+            if (amtEl) amtEl.textContent = formatCurrency(payment.amount);
+
+            setModalOpen(document.getElementById('allocationsModal'), true);
+
+            // load allocations + orders outstanding (in parallel)
+            try {
+                const [allocRes, orders] = await Promise.all([
+                    fetch(`/api/payments/${payment.id}/allocations`).then(async (r) => {
+                        const j = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(j.message || `HTTP ${r.status}`);
+                        return j;
+                    }),
+                    computeCustomerOutstanding(payment.customer_id, payment.id)
+                ]);
+
+                state.ordersWithOutstanding = orders || [];
+                renderOutstandingOrdersTable();
+
+                // 默认加载后端已有分配；若刚刚从“勾选订单创建收款”进入，则用预填分配行覆盖（金额默认 0）
+                const preset = state.presetAllocations;
+                if (preset && String(preset.paymentId) === String(payment.id)) {
+                    state.allocations = (preset.allocations || []).map(a => ({ order_id: a.order_id, amount: a.amount ?? '' }));
+                    state.presetAllocations = null;
+                } else {
+                    const allocs = allocRes.allocations || [];
+                    state.allocations = allocs.map(a => ({ order_id: a.order_id, amount: Number(a.amount || 0).toFixed(2) }));
+                }
+                renderAllocationRows();
+            } catch (e) {
+                console.error('Open allocations modal failed:', e);
+                if (window.Toast) window.Toast.error(e.message || '加载分配失败');
+                const tbody = document.getElementById('allocRowsBody');
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-red-500 text-sm">加载失败：${escapeHtml(e.message)}</td></tr>`;
+                }
+                const outTbody = document.getElementById('ordersOutstandingBody');
+                if (outTbody) {
+                    outTbody.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-red-500 text-sm">加载失败</td></tr>`;
+                }
+            }
+        };
+
+        // ============ 未结清订单（勾选创建收款） ============
+        const updateSelectedOrdersUI = () => {
+            const countEl = document.getElementById('selectedOrdersCount');
+            const createBtn = document.getElementById('createPaymentForSelectedBtn');
+            const selectAllCb = document.getElementById('selectAllUnpaidOrders');
+            if (countEl) countEl.textContent = String(state.selectedUnpaidOrderIds.size || 0);
+            if (createBtn) createBtn.disabled = !(state.filters.customer_id && state.selectedUnpaidOrderIds.size > 0);
+            if (selectAllCb) {
+                const total = state.unpaidOrders.length;
+                const selected = state.selectedUnpaidOrderIds.size;
+                selectAllCb.checked = total > 0 && selected === total;
+                // 半选状态（有些浏览器支持）：不是必须，但体验更好
+                try { selectAllCb.indeterminate = selected > 0 && selected < total; } catch (_) {}
+            }
+        };
+
+        const clearSelectedOrders = () => {
+            state.selectedUnpaidOrderIds.clear();
+            // uncheck all visible
+            document.querySelectorAll('.unpaid-order-checkbox').forEach(cb => { cb.checked = false; });
+            const selectAllCb = document.getElementById('selectAllUnpaidOrders');
+            if (selectAllCb) {
+                selectAllCb.checked = false;
+                try { selectAllCb.indeterminate = false; } catch (_) {}
+            }
+            updateSelectedOrdersUI();
+        };
+
+        const renderUnpaidOrdersTable = () => {
+            const section = document.getElementById('unpaidOrdersSection');
+            const tbody = document.getElementById('unpaidOrdersTableBody');
+            if (!section || !tbody) return;
+
+            if (!state.filters.customer_id) {
+                section.classList.add('hidden');
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 text-sm">请选择客户</td></tr>`;
+                clearSelectedOrders();
+                return;
+            }
+
+            section.classList.remove('hidden');
+
+            if (!state.unpaidOrders.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 text-sm">该客户暂无未结清订单</td></tr>`;
+                clearSelectedOrders();
+                return;
+            }
+
+            tbody.innerHTML = state.unpaidOrders.map(o => {
+                const checked = state.selectedUnpaidOrderIds.has(String(o.id)) ? 'checked' : '';
+                const outstandingBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">${formatCurrency(o.outstanding)}</span>`;
+                return `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-3">
+                            <input type="checkbox" class="unpaid-order-checkbox w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500" data-order-id="${escapeHtml(o.id)}" ${checked}>
+                        </td>
+                        <td class="px-6 py-3 text-sm font-medium text-gray-900">${escapeHtml(o.id)}</td>
+                        <td class="px-6 py-3 text-sm text-gray-600">${escapeHtml(formatDateShort(o.date))}</td>
+                        <td class="px-6 py-3 text-sm text-gray-800">${formatCurrency(o.total)}</td>
+                        <td class="px-6 py-3 text-sm">${outstandingBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            updateSelectedOrdersUI();
+        };
+
+        const loadUnpaidOrders = async () => {
+            const tbody = document.getElementById('unpaidOrdersTableBody');
+            const section = document.getElementById('unpaidOrdersSection');
+            const customerId = state.filters.customer_id;
+
+            if (!customerId) {
+                state.unpaidOrders = [];
+                renderUnpaidOrdersTable();
+                return;
+            }
+
+            if (section) section.classList.remove('hidden');
+            if (tbody) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 text-sm">加载中...</td></tr>`;
+            }
+            clearSelectedOrders();
+
+            try {
+                const enriched = await computeCustomerOutstanding(customerId, null);
+                state.unpaidOrders = (enriched || []).filter(o => Number(o.outstanding || 0) > 0.009);
+                // 按订单日期从早到晚（你指定）
+                state.unpaidOrders.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.id).localeCompare(String(b.id)));
+                renderUnpaidOrdersTable();
+            } catch (e) {
+                console.error('Load unpaid orders failed:', e);
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-red-500 text-sm">加载失败：${escapeHtml(e.message)}</td></tr>`;
+                }
+                if (window.Toast) window.Toast.error(e.message || '加载未结清订单失败');
+            }
+        };
+
+        const saveAllocations = async () => {
+            if (!state.currentPayment) return;
+            const paymentId = state.currentPayment.id;
+            const tbody = document.getElementById('allocRowsBody');
+            if (!tbody) return;
+
+            const allocations = [];
+            tbody.querySelectorAll('tr').forEach(tr => {
+                const orderId = tr.querySelector('.alloc-order')?.value;
+                const amtRaw = tr.querySelector('.alloc-amount')?.value;
+                const amt = Number(amtRaw || 0);
+                if (!orderId) return;
+                allocations.push({ order_id: orderId, amount: Number.isNaN(amt) ? 0 : Number(amt.toFixed(2)) });
+            });
+
+            const saveBtn = document.getElementById('saveAllocBtn');
+            try {
+                if (saveBtn) {
+                    saveBtn.disabled = true;
+                    saveBtn.textContent = '保存中...';
+                }
+                const res = await fetch(`/api/payments/${paymentId}/allocations`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ allocations })
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);
+                if (window.Toast) window.Toast.success(payload.message || '分配更新成功');
+                closePaymentsOverlays();
+                await loadPayments(state.pagination.page || 1);
+            } catch (e) {
+                console.error('Save allocations failed:', e);
+                if (window.Toast) window.Toast.error(e.message || '保存分配失败');
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = '保存分配';
+                }
+            }
+        };
+
+        const deletePayment = async (paymentId) => {
+            const payment = state.payments.find(p => String(p.id) === String(paymentId));
+            if (!payment) return;
+
+            const confirmed = await window.CustomConfirm.show(
+                '确认删除',
+                `确定要删除该收款吗？\n客户：${payment.customer_name || getCustomerNameById(payment.customer_id)}\n金额：${formatCurrency(payment.amount)}`,
+                '确定删除',
+                'danger'
+            );
+            if (!confirmed) return;
+
+            try {
+                const res = await fetch(`/api/payments/${paymentId}`, { method: 'DELETE' });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || `HTTP ${res.status}`);
+                if (window.Toast) window.Toast.success(payload.message || '删除成功');
+                await loadPayments(1);
+            } catch (e) {
+                console.error('Delete payment failed:', e);
+                if (window.Toast) window.Toast.error(e.message || '删除失败');
+            }
+        };
+
+        const bindEvents = () => {
+            const searchBtn = document.getElementById('searchBtn');
+            const keywordInput = document.getElementById('keywordInput');
+            const customerFilter = document.getElementById('customerFilter');
+            const prevBtn = document.getElementById('prevPageBtn');
+            const nextBtn = document.getElementById('nextPageBtn');
+            const addBtn = document.getElementById('addPaymentBtn');
+
+            if (searchBtn && !searchBtn.dataset.bound) {
+                searchBtn.dataset.bound = '1';
+                searchBtn.addEventListener('click', () => {
+                    state.filters.keyword = keywordInput?.value?.trim() || '';
+                    state.filters.customer_id = customerFilter?.value || '';
+                    loadPayments(1);
+                });
+            }
+            if (keywordInput && !keywordInput.dataset.bound) {
+                keywordInput.dataset.bound = '1';
+                keywordInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        state.filters.keyword = keywordInput.value.trim();
+                        state.filters.customer_id = customerFilter?.value || '';
+                        loadPayments(1);
+                    }
+                });
+            }
+            if (customerFilter && !customerFilter.dataset.bound) {
+                customerFilter.dataset.bound = '1';
+                customerFilter.addEventListener('change', () => {
+                    state.filters.customer_id = customerFilter.value || '';
+                    loadPayments(1);
+                    loadUnpaidOrders();
+                });
+            }
+            if (prevBtn && !prevBtn.dataset.bound) {
+                prevBtn.dataset.bound = '1';
+                prevBtn.addEventListener('click', () => {
+                    const page = Number(state.pagination.page || 1);
+                    if (page > 1) loadPayments(page - 1);
+                });
+            }
+            if (nextBtn && !nextBtn.dataset.bound) {
+                nextBtn.dataset.bound = '1';
+                nextBtn.addEventListener('click', () => {
+                    const page = Number(state.pagination.page || 1);
+                    const totalPages = Number(state.pagination.total_pages || 1);
+                    if (page < totalPages) loadPayments(page + 1);
+                });
+            }
+            if (addBtn && !addBtn.dataset.bound) {
+                addBtn.dataset.bound = '1';
+                addBtn.addEventListener('click', () => openAddPaymentModal('manual'));
+            }
+
+            // unpaid orders events
+            const unpaidBody = document.getElementById('unpaidOrdersTableBody');
+            const clearSelBtn = document.getElementById('clearSelectedOrdersBtn');
+            const createForSelectedBtn = document.getElementById('createPaymentForSelectedBtn');
+            const selectAllCb = document.getElementById('selectAllUnpaidOrders');
+
+            if (unpaidBody && !unpaidBody.dataset.bound) {
+                unpaidBody.dataset.bound = '1';
+                unpaidBody.addEventListener('change', (e) => {
+                    const cb = e.target;
+                    if (!(cb instanceof HTMLInputElement)) return;
+                    if (!cb.classList.contains('unpaid-order-checkbox')) return;
+                    const oid = cb.dataset.orderId;
+                    if (!oid) return;
+                    if (cb.checked) state.selectedUnpaidOrderIds.add(String(oid));
+                    else state.selectedUnpaidOrderIds.delete(String(oid));
+                    updateSelectedOrdersUI();
+                });
+            }
+
+            if (selectAllCb && !selectAllCb.dataset.bound) {
+                selectAllCb.dataset.bound = '1';
+                selectAllCb.addEventListener('change', () => {
+                    const checked = !!selectAllCb.checked;
+                    state.selectedUnpaidOrderIds.clear();
+                    document.querySelectorAll('.unpaid-order-checkbox').forEach(cb => {
+                        cb.checked = checked;
+                        const oid = cb.dataset.orderId;
+                        if (checked && oid) state.selectedUnpaidOrderIds.add(String(oid));
+                    });
+                    updateSelectedOrdersUI();
+                });
+            }
+
+            if (clearSelBtn && !clearSelBtn.dataset.bound) {
+                clearSelBtn.dataset.bound = '1';
+                clearSelBtn.addEventListener('click', clearSelectedOrders);
+            }
+
+            if (createForSelectedBtn && !createForSelectedBtn.dataset.bound) {
+                createForSelectedBtn.dataset.bound = '1';
+                createForSelectedBtn.addEventListener('click', () => {
+                    if (!state.filters.customer_id) {
+                        if (window.Toast) window.Toast.error('请先选择客户');
+                        return;
+                    }
+                    if (state.selectedUnpaidOrderIds.size === 0) {
+                        if (window.Toast) window.Toast.error('请先勾选要付款的订单');
+                        return;
+                    }
+                    openAddPaymentModal('selected');
+                });
+            }
+
+            // add payment modal controls
+            const addModal = document.getElementById('addPaymentModal');
+            const closeAddBtn = document.getElementById('closeAddPaymentModalBtn');
+            const cancelAddBtn = document.getElementById('cancelAddPaymentBtn');
+            const form = document.getElementById('addPaymentForm');
+            const uploadBtn = document.getElementById('uploadReceiptBtn');
+            const fileInput = document.getElementById('addPaymentReceiptFile');
+            const dateInput = document.getElementById('addPaymentDateInput');
+
+            if (closeAddBtn && !closeAddBtn.dataset.bound) {
+                closeAddBtn.dataset.bound = '1';
+                closeAddBtn.addEventListener('click', closePaymentsOverlays);
+            }
+            if (cancelAddBtn && !cancelAddBtn.dataset.bound) {
+                cancelAddBtn.dataset.bound = '1';
+                cancelAddBtn.addEventListener('click', closePaymentsOverlays);
+            }
+            if (addModal && !addModal.dataset.bound) {
+                addModal.dataset.bound = '1';
+                addModal.addEventListener('click', (e) => {
+                    if (e.target === addModal) closePaymentsOverlays();
+                });
+            }
+            if (uploadBtn && fileInput && !uploadBtn.dataset.bound) {
+                uploadBtn.dataset.bound = '1';
+                uploadBtn.addEventListener('click', () => fileInput.click());
+                fileInput.addEventListener('change', () => {
+                    const f = fileInput.files?.[0];
+                    if (f) uploadReceipt(f);
+                });
+            }
+            if (form && !form.dataset.bound) {
+                form.dataset.bound = '1';
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    submitAddPayment();
+                });
+            }
+            if (dateInput && !dateInput.dataset.bound) {
+                dateInput.dataset.bound = '1';
+                dateInput.addEventListener('change', () => {
+                    // 日期改了，Ref 也跟着刷新（显示 OR-YYYYMMDD-xxxxxx）
+                    refreshNextRef();
+                });
+            }
+
+            // allocations modal controls
+            const allocModal = document.getElementById('allocationsModal');
+            const closeAllocBtn = document.getElementById('closeAllocationsModalBtn');
+            const cancelAllocBtn = document.getElementById('cancelAllocBtn');
+            const addRowBtn = document.getElementById('addAllocRowBtn');
+            const saveAllocBtn = document.getElementById('saveAllocBtn');
+
+            if (closeAllocBtn && !closeAllocBtn.dataset.bound) {
+                closeAllocBtn.dataset.bound = '1';
+                closeAllocBtn.addEventListener('click', closePaymentsOverlays);
+            }
+            if (cancelAllocBtn && !cancelAllocBtn.dataset.bound) {
+                cancelAllocBtn.dataset.bound = '1';
+                cancelAllocBtn.addEventListener('click', closePaymentsOverlays);
+            }
+            if (allocModal && !allocModal.dataset.bound) {
+                allocModal.dataset.bound = '1';
+                allocModal.addEventListener('click', (e) => {
+                    if (e.target === allocModal) closePaymentsOverlays();
+                });
+            }
+            if (addRowBtn && !addRowBtn.dataset.bound) {
+                addRowBtn.dataset.bound = '1';
+                addRowBtn.addEventListener('click', () => {
+                    state.allocations.push({ order_id: '', amount: '' });
+                    renderAllocationRows();
+                });
+            }
+            if (saveAllocBtn && !saveAllocBtn.dataset.bound) {
+                saveAllocBtn.dataset.bound = '1';
+                saveAllocBtn.addEventListener('click', saveAllocations);
+            }
+
+            // allocations rows events (delegate)
+            const allocBody = document.getElementById('allocRowsBody');
+            if (allocBody && !allocBody.dataset.bound) {
+                allocBody.dataset.bound = '1';
+                allocBody.addEventListener('input', (e) => {
+                    if (e.target.classList.contains('alloc-amount')) {
+                        updateAllocTotals();
+                    }
+                });
+                allocBody.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('alloc-order')) {
+                        const tr = e.target.closest('tr');
+                        const orderId = e.target.value;
+                        const orderInfo = state.ordersWithOutstanding.find(o => String(o.id) === String(orderId));
+                        const outEl = tr?.querySelector('.alloc-outstanding');
+                        if (outEl) outEl.textContent = orderInfo ? formatCurrency(orderInfo.outstanding) : '-';
+                    }
+                });
+                allocBody.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('remove-alloc-row')) {
+                        const tr = e.target.closest('tr');
+                        const idx = Number(tr?.dataset?.rowIdx);
+                        if (!Number.isNaN(idx)) {
+                            state.allocations.splice(idx, 1);
+                            renderAllocationRows();
+                        }
+                    }
+                });
+            }
+
+            // main table action delegate
+            const paymentsTbody = document.getElementById('paymentsTableBody');
+            if (paymentsTbody && !paymentsTbody.dataset.bound) {
+                paymentsTbody.dataset.bound = '1';
+                paymentsTbody.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button');
+                    if (!btn) return;
+                    const action = btn.dataset.action;
+                    const id = btn.dataset.id;
+                    if (!action || !id) return;
+                    if (action === 'alloc') {
+                        openAllocationsModal(id);
+                    } else if (action === 'delete') {
+                        deletePayment(id);
+                    }
+                });
+            }
+        };
+
+        const initPayments = async () => {
+            // 登录状态检查
+            const isLoggedIn = (localStorage.getItem('admin_isLoggedIn') || sessionStorage.getItem('admin_isLoggedIn'));
+            if (!isLoggedIn) {
+                window.location.href = '/login.html';
+                return;
+            }
+            bindEvents();
+            await loadCustomers();
+            await loadPayments(1);
+            await loadUnpaidOrders();
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initPayments);
+        } else {
+            initPayments();
+        }
+
+        // Turbo Drive navigation support
+        if (!window.__paymentsPageTurboBound) {
+            document.addEventListener('turbo:render', () => {
+                if (isPaymentsPage()) {
+                    initPayments();
+                } else {
+                    closePaymentsOverlays();
+                }
+            });
+            window.__paymentsPageTurboBound = true;
+        }
+        })();
+    </script>
+</body>
+</html>
